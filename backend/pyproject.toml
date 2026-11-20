@@ -5,6 +5,7 @@ description = "Kirje backend: explains official Finnish letters with grounded, c
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi==0.165.0",
+    "fi-core-news-lg",
     "numpy==2.5.5",
     "pillow==13.0.0",
     "psycopg[binary]==3.3.9",
@@ -12,6 +13,7 @@ dependencies = [
     "pypdfium2==5.15.2",
     "pytesseract==0.3.13",
     "python-multipart==0.0.34",
+    "spacy==3.8.18",
     "uvicorn==0.54.0",
 ]
 
@@ -67,3 +69,6 @@ testpaths = ["tests"]
 pythonpath = ["."]
 # importlib mode lets tests/api/ and tests/db/ mirror app/ without __init__.py files.
 addopts = ["--import-mode=importlib", "--strict-markers"]
+
+[tool.uv.sources]
+fi-core-news-lg = { url = "https://github.com/explosion/spacy-models/releases/download/fi_core_news_lg-3.8.0/fi_core_news_lg-3.8.0-py3-none-any.whl" }

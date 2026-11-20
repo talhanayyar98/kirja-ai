@@ -161,3 +161,65 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   differences it found -6.0, and that photo's OCR confidence rose from about 58 to 80.
 - **Consequences:** 90 and 180 degree rotations are not detected (EXIF orientation from
   phones is applied, which covers the common case).
+
+### ADR-013: Redact before anything leaves the server, with typed placeholders
+
+- **Context:** letters contain identity codes, account numbers, names and addresses.
+  From Phase 3 their text goes to an external LLM.
+- **Decision:** `app/pipeline.py` runs intake and then redaction, and is the only place
+  that orders the steps, so no later step can see unredacted text. Personal data becomes
+  typed, numbered placeholders (`[HETU_1]`, `[NAME_2]`); the same value gets the same
+  placeholder on every page. The mapping is returned to the user's browser in the same
+  response and is never logged or stored.
+- **Why typed placeholders rather than deleting the text:** the LLM can still reason
+  about the letter ("pay [IBAN_1] by 15.3.2027", "[NAME_2] is the case handler"), and
+  the browser can put the real values back.
+- **Consequences:** the redactor is only as good as its detectors (see PRIVACY.md).
+
+### ADR-014: Checksums decide HETU and IBAN detection
+
+- **Context:** HETU- and IBAN-shaped strings also occur as case numbers and payment
+  references, which the user needs.
+- **Decision:** a candidate is redacted only if it passes its checksum (HETU: real date
+  and the mod-31 check character from DVV's published rules; IBAN: mod-97). RF creditor
+  references pass mod-97 too, so they are excluded by their "RF" prefix. The HETU
+  individual number is not range-checked, so codes outside DVV's "002-899 in practice"
+  range (which the fixtures use) are still redacted.
+- **Consequences:** an identifier damaged by OCR fails its checksum and stays visible.
+  This is a deliberate trade-off against redacting reference numbers by mistake; it is
+  listed as a known gap.
+
+### ADR-015: Detector priority on overlap
+
+- **Context:** detectors can claim overlapping text: "010170-988" inside the HETU
+  "010170-988C" looks like a phone number; the name model sometimes tags the name part
+  of an email address.
+- **Decision:** overlaps are resolved by priority HETU > IBAN > EMAIL > PHONE > ADDRESS >
+  NAME, then by length. Checksum-validated and strict patterns are more trustworthy than
+  the statistical name model.
+
+### ADR-016: spaCy `fi_core_news_lg` for names, chosen by measurement
+
+- **Context:** the spec names spaCy's Finnish pipeline. It comes in three sizes. Its
+  licence is CC BY-SA 4.0 (from its training data); Talha approved using it with
+  attribution, given in THIRD_PARTY_NOTICES.md.
+- **Decision:** `lg`. On 44 labelled fictional names it fully covered 38, against 37
+  for `md`, and missed 1 of 14 non-Finnish names against 4 for `md`. Cost: a 231 MB
+  download and about 76 MB more memory than `md`. Only the `tok2vec` and `ner`
+  components are loaded. The model is loaded at startup, so a missing model stops the
+  server instead of failing the first upload, and calls are serialised with a lock
+  because spaCy does not promise thread safety.
+- **Consequences:** about 86% of names are fully hidden on the test set; the misses are
+  documented in PRIVACY.md.
+
+### ADR-017: Addresses are detected as a two-line block
+
+- **Context:** street names have no closed list of suffixes, so a street pattern alone
+  would either miss streets or match ordinary sentences.
+- **Decision:** an address is a line ending in a house number (with optional staircase
+  and apartment) immediately followed by a line with a 5-digit postal code and a town.
+  Blank lines between the two are allowed, because Tesseract split them on the Migri
+  fixture scan. The whole block becomes one `[ADDRESS_n]`.
+- **Consequences:** addresses written inline in a sentence are not detected. A sender's
+  PO box address ("PL 325 / 00052 VERO") is redacted too, which is harmless because the
+  browser restores it.

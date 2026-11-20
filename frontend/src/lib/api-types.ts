@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Analyze Letter
-         * @description Extract the text of an uploaded letter (PDF, PNG or JPEG).
+         * @description Extract the text of an uploaded letter (PDF, PNG or JPEG) and redact personal data.
          */
         post: operations["analyzeLetter"];
         delete?: never;
@@ -48,6 +48,41 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnalyzeLetterResponse
+         * @description The response of POST /letters/analyze.
+         */
+        AnalyzeLetterResponse: {
+            /**
+             * Redacted Text
+             * @description The letter's text with personal data replaced by placeholders.
+             */
+            redacted_text: string;
+            /**
+             * Pages
+             * @description Per-page text, also redacted.
+             */
+            pages: components["schemas"]["PageText"][];
+            /**
+             * Ocr Confidence
+             * @description Mean confidence over every OCR-recognised word in the document, 0-100. Null when no page needed OCR or no words were recognised.
+             */
+            ocr_confidence: number | null;
+            /** Warnings */
+            warnings: components["schemas"]["ProcessingWarning"][];
+            /**
+             * Redactions
+             * @description Placeholder to original value, so the user's browser can show the real values. Exists only in this response; never stored or logged.
+             */
+            redactions: components["schemas"]["Redaction"][];
+            /**
+             * Redaction Counts
+             * @description Number of distinct values replaced, per type.
+             */
+            redaction_counts: {
+                [key: string]: number;
+            };
+        };
         /** Body_analyzeLetter */
         Body_analyzeLetter: {
             /**
@@ -55,23 +90,6 @@ export interface components {
              * @description A photo or PDF of the letter.
              */
             file: string;
-        };
-        /**
-         * ExtractedText
-         * @description All text extracted from an uploaded letter.
-         */
-        ExtractedText: {
-            /** Text */
-            text: string;
-            /**
-             * Ocr Confidence
-             * @description Mean confidence over every OCR-recognised word in the document, 0-100. Null when no page needed OCR or no words were recognised.
-             */
-            ocr_confidence: number | null;
-            /** Pages */
-            pages: components["schemas"]["PageText"][];
-            /** Warnings */
-            warnings: components["schemas"]["ProcessingWarning"][];
         };
         /**
          * HealthResponse
@@ -122,6 +140,24 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * Redaction
+         * @description One placeholder and the original value it replaced.
+         */
+        Redaction: {
+            /**
+             * Placeholder
+             * @example [HETU_1]
+             */
+            placeholder: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "HETU" | "IBAN" | "EMAIL" | "PHONE" | "ADDRESS" | "NAME";
+            /** Original */
+            original: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -170,7 +206,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ExtractedText"];
+                    "application/json": components["schemas"]["AnalyzeLetterResponse"];
                 };
             };
             /** @description The file is larger than the configured limit. */

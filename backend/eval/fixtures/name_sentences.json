@@ -1,0 +1,263 @@
+{
+  "_note": "Labelled sentences for measuring person-name detection. Every name is invented for testing; any match with a real person is coincidental.",
+  "sentences": [
+    {
+      "text": "Hyvä Matti Meikäläinen,",
+      "names": [
+        "Matti Meikäläinen"
+      ]
+    },
+    {
+      "text": "Käsittelijä: Aino Lahtinen",
+      "names": [
+        "Aino Lahtinen"
+      ]
+    },
+    {
+      "text": "Lisätietoja antaa Sanna Mäkelä arkisin kello 9-15.",
+      "names": [
+        "Sanna Mäkelä"
+      ]
+    },
+    {
+      "text": "Päätöksen on tehnyt Jukka Heinonen.",
+      "names": [
+        "Jukka Heinonen"
+      ]
+    },
+    {
+      "text": "Olemme vastaanottaneet Mikko Niemisen hakemuksen.",
+      "names": [
+        "Mikko Niemisen"
+      ]
+    },
+    {
+      "text": "Lähetimme kirjeen Liisa Koskiselle 3.2.2027.",
+      "names": [
+        "Liisa Koskiselle"
+      ]
+    },
+    {
+      "text": "Asunnon vuokralainen on Pekka Salonen.",
+      "names": [
+        "Pekka Salonen"
+      ]
+    },
+    {
+      "text": "Isännöitsijä Riikka Laaksonen vastaa kysymyksiin arkisin.",
+      "names": [
+        "Riikka Laaksonen"
+      ]
+    },
+    {
+      "text": "Ystävällisin terveisin\nTuomas Järvinen\nasiantuntija",
+      "names": [
+        "Tuomas Järvinen"
+      ]
+    },
+    {
+      "text": "Maija Meikäläinen\nTestikatu 2 B 7\n02100 Espoo",
+      "names": [
+        "Maija Meikäläinen"
+      ]
+    },
+    {
+      "text": "Hakijan nimi: Ahmed Hassan",
+      "names": [
+        "Ahmed Hassan"
+      ]
+    },
+    {
+      "text": "Hakija: Olena Kovalenko",
+      "names": [
+        "Olena Kovalenko"
+      ]
+    },
+    {
+      "text": "Dear Maria Garcia, this letter concerns your application.",
+      "names": [
+        "Maria Garcia"
+      ]
+    },
+    {
+      "text": "Puolisosi Elina Virtanen on myös hakenut tukea.",
+      "names": [
+        "Elina Virtanen"
+      ]
+    },
+    {
+      "text": "Huoltajana toimii Kari Lehtonen.",
+      "names": [
+        "Kari Lehtonen"
+      ]
+    },
+    {
+      "text": "Päätöksen on allekirjoittanut ylitarkastaja Heikki Saarinen.",
+      "names": [
+        "Heikki Saarinen"
+      ]
+    },
+    {
+      "text": "Yhteyshenkilö: Anna-Liisa Rantanen",
+      "names": [
+        "Anna-Liisa Rantanen"
+      ]
+    },
+    {
+      "text": "Tilaaja: Juha-Pekka Ojala",
+      "names": [
+        "Juha-Pekka Ojala"
+      ]
+    },
+    {
+      "text": "Asiakas Laura Turunen on ilmoittanut osoitteenmuutoksesta.",
+      "names": [
+        "Laura Turunen"
+      ]
+    },
+    {
+      "text": "Kirjeen vastaanottaja Wei Zhang ei ole toimittanut liitteitä.",
+      "names": [
+        "Wei Zhang"
+      ]
+    },
+    {
+      "text": "Kysy lisää Petri Hämäläiseltä.",
+      "names": [
+        "Petri Hämäläiseltä"
+      ]
+    },
+    {
+      "text": "Merja Kallion lausunto on liitteenä.",
+      "names": [
+        "Merja Kallion"
+      ]
+    },
+    {
+      "text": "Johanna Nieminen ja Ville Nieminen omistavat asunnon yhdessä.",
+      "names": [
+        "Johanna Nieminen",
+        "Ville Nieminen"
+      ]
+    },
+    {
+      "text": "Valmistelija: Sari Mattila, esittelijä: Timo Heikkinen",
+      "names": [
+        "Sari Mattila",
+        "Timo Heikkinen"
+      ]
+    },
+    {
+      "text": "Hyvä Teppo Testaaja,",
+      "names": [
+        "Teppo Testaaja"
+      ]
+    },
+    {
+      "text": "Testi Testinen\nEsimerkkikatu 1 A 1\n00100 Helsinki",
+      "names": [
+        "Testi Testinen"
+      ]
+    },
+    {
+      "text": "Hakija: Mohammed Ali",
+      "names": [
+        "Mohammed Ali"
+      ]
+    },
+    {
+      "text": "Hyvä Priya Sharma,",
+      "names": [
+        "Priya Sharma"
+      ]
+    },
+    {
+      "text": "Päätös koskee Ivan Petrovin oleskelulupaa.",
+      "names": [
+        "Ivan Petrovin"
+      ]
+    },
+    {
+      "text": "Käsittelemme Fatima Yusufin hakemusta.",
+      "names": [
+        "Fatima Yusufin"
+      ]
+    },
+    {
+      "text": "Asiakas: Nguyen Van An",
+      "names": [
+        "Nguyen Van An"
+      ]
+    },
+    {
+      "text": "Hyvä Juan Pérez,",
+      "names": [
+        "Juan Pérez"
+      ]
+    },
+    {
+      "text": "Vuokrasopimuksen osapuoli on Abdi Warsame.",
+      "names": [
+        "Abdi Warsame"
+      ]
+    },
+    {
+      "text": "Lähetimme päätöksen Li Wei:lle 4.4.2027.",
+      "names": [
+        "Li Wei:lle"
+      ]
+    },
+    {
+      "text": "Hakijan puoliso: Svetlana Ivanova",
+      "names": [
+        "Svetlana Ivanova"
+      ]
+    },
+    {
+      "text": "Dear Ahmed Hassan, we have received your documents.",
+      "names": [
+        "Ahmed Hassan"
+      ]
+    },
+    {
+      "text": "Verohallinto lähettää päätöksen postitse.",
+      "names": []
+    },
+    {
+      "text": "Kela maksaa tuen tilillesi.",
+      "names": []
+    },
+    {
+      "text": "Helsingin kaupunki on myöntänyt luvan.",
+      "names": []
+    },
+    {
+      "text": "Maahanmuuttovirasto käsittelee hakemuksesi.",
+      "names": []
+    },
+    {
+      "text": "Asunto Oy Esimerkkipiha tiedottaa remontista.",
+      "names": []
+    },
+    {
+      "text": "Toimita liitteet Kelan toimistoon Tampereella.",
+      "names": []
+    },
+    {
+      "text": "Traficom muistuttaa ajoneuvoveron eräpäivästä.",
+      "names": []
+    },
+    {
+      "text": "Maksa summa 412,50 euroa viimeistään 15.3.2027.",
+      "names": []
+    },
+    {
+      "text": "Lisätietoja saat osoitteesta Mannerheimintie 12.",
+      "names": []
+    },
+    {
+      "text": "Huolto käy Aleksis Kiven kadulla tiistaina.",
+      "names": []
+    }
+  ]
+}

@@ -6,10 +6,11 @@ of a letter and get a plain-language explanation, the deadlines, amounts and req
 actions (each linked to the sentence it came from), and a chat that answers only from
 the letter and public agency guidance, with citations.
 
-> **Status: Phase 1 (document intake and OCR).** The backend turns an uploaded PDF, PNG
-> or JPEG into text, with an OCR confidence score and warnings. There is no redaction,
-> LLM analysis or upload page yet. The build plan is in
-> [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below claims more than what runs.
+> **Status: Phase 2 (PII redaction).** The backend turns an uploaded PDF, PNG or JPEG
+> into text and replaces personal data (identity codes, IBANs, emails, phone numbers,
+> postal addresses and names) with placeholders. There is no LLM analysis or upload page
+> yet. The build plan is in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below
+> claims more than what runs.
 
 Not legal or financial advice. Always check with the agency.
 
@@ -38,20 +39,28 @@ docker compose up --build   # same as: make dev
 
 All three services listen on 127.0.0.1 only.
 
-### Try the text extraction
+### Try it
 
 ```sh
-curl -F "file=@backend/eval/fixtures/letters/vero_payment_reminder_photo.jpg" \
+curl -F "file=@backend/eval/fixtures/letters/migri_additional_information.png" \
   http://localhost:8000/letters/analyze
 ```
 
-The response has the text of each page, whether it came from the PDF's text layer or
-from OCR, the mean OCR confidence (0-100), and warnings such as `low_ocr_confidence`.
-HEIC photos are not supported (see ADR-010); export them as JPEG first.
+The response has the redacted text (personal data replaced by placeholders such as
+`[HETU_1]` and `[NAME_2]`), the same per page with each page's source (PDF text layer or
+OCR), the mean OCR confidence (0-100), warnings such as `low_ocr_confidence`, and the
+placeholder-to-original mapping that the browser will use to show the real values.
+What is and is not redacted, and how well name detection works, is in
+[docs/PRIVACY.md](docs/PRIVACY.md). HEIC photos are not supported (ADR-010).
+
+The first Docker build downloads spaCy's Finnish model (231 MB). It is licensed
+CC BY-SA 4.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 The files in `backend/eval/fixtures/letters/` are **fictional** test letters with
 invented people and numbers. They are rendered from the `.txt` files by
-`uv run python -m eval.fixtures.generate_letters` (run in `backend/`).
+`uv run python -m eval.fixtures.generate_letters` (run in `backend/`). Each letter has a
+`.gold.json` file listing the personal data redaction must remove and the values it
+must keep. `uv run python -m eval.measure_name_detection` measures name detection.
 
 ## Develop without Docker
 

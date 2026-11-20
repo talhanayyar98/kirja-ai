@@ -1,0 +1,15 @@
+{
+  "_note": "Expected personal data in the FICTIONAL letter of the same name, and values that redaction must leave alone. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Maija Esimerkki"
+    ],
+    "ADDRESS": [
+      "Testitie 5 B 12\n33100 Tampere"
+    ]
+  },
+  "must_keep": [
+    "Kela",
+    "28.4.2027"
+  ]
+}
