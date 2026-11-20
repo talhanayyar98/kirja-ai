@@ -15,6 +15,7 @@ The output is committed, so tests do not depend on fonts or random numbers. Nois
 a fixed seed, so regenerating gives the same pixels for the same Pillow version.
 """
 
+import time
 from pathlib import Path
 
 import numpy as np
@@ -44,6 +45,10 @@ PDF_LINE_HEIGHT_POINTS = 16
 
 NOISE_SEED = 20270315
 
+# Fixed PDF timestamps: Pillow otherwise writes the current time, and every regeneration
+# would change the committed files even though their pages are identical.
+FIXED_PDF_DATE = time.strptime("2027-01-01", "%Y-%m-%d")
+
 
 def main() -> None:
     """Render every .txt letter in LETTERS_DIR into its test variants."""
@@ -62,7 +67,12 @@ def render_letter(letter_path: Path) -> None:
     page = render_page(lines)
 
     page.save(f"{stem}.png", dpi=(DPI, DPI))
-    page.save(f"{stem}_scanned.pdf", resolution=DPI)
+    page.save(
+        f"{stem}_scanned.pdf",
+        resolution=DPI,
+        creationDate=FIXED_PDF_DATE,
+        modDate=FIXED_PDF_DATE,
+    )
     write_text_layer_pdf(lines, Path(f"{stem}_text_layer.pdf"))
     imitate_phone_photo(page).save(f"{stem}_photo.jpg", quality=85)
     imitate_bad_photo(page).save(f"{stem}_low_quality.jpg", quality=30)

@@ -5,6 +5,9 @@ A factory (instead of a module-level `app`) means importing this module has no s
 effects, so tests and the OpenAPI export build the app only when they need it.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -18,6 +21,17 @@ from app.logging_setup import configure_logging
 MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Load the spaCy name model at startup.
+
+    A missing model then stops the server immediately with a clear error, instead of
+    failing the first upload, and the first user does not wait seconds for it to load.
+    """
+    letters.get_redactor()
+    yield
+
+
 def create_app() -> FastAPI:
     """Build the FastAPI app from the current settings."""
     settings = get_settings()
@@ -27,6 +41,7 @@ def create_app() -> FastAPI:
         title="Kirje API",
         version="0.1.0",
         description="Explains official Finnish letters with grounded, cited answers.",
+        lifespan=lifespan,
     )
     # Middleware added later wraps middleware added earlier, so CORS (added last) is the
     # outermost layer: even a 413 from the size limit carries CORS headers, and the

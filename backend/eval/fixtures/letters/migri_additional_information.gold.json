@@ -1,0 +1,25 @@
+{
+  "_note": "Expected personal data in the FICTIONAL letter of the same name, and values that redaction must leave alone. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Maija Meikäläinen",
+      "Aino Lahtinen"
+    ],
+    "HETU": [
+      "150385-925V"
+    ],
+    "ADDRESS": [
+      "Esimerkkitie 10 as. 4\n00500 Helsinki"
+    ],
+    "PHONE": [
+      "+358 29 000 1234"
+    ],
+    "EMAIL": [
+      "kirjaamo@example.com"
+    ]
+  },
+  "must_keep": [
+    "Maahanmuuttovirasto",
+    "30.6.2027"
+  ]
+}

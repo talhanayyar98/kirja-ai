@@ -18,8 +18,11 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 # Dependencies get their own layer, so editing code does not reinstall them.
 # --locked fails the build if uv.lock is out of date instead of silently re-resolving.
+# uv's download cache lives in a build cache mount, not in the image: it held a second
+# copy of every wheel (the spaCy model alone is 231 MB) and doubled the layer's size.
 COPY pyproject.toml uv.lock .python-version ./
-RUN uv sync --locked --no-dev --no-install-project
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-install-project
 
 COPY app ./app
 COPY scripts ./scripts

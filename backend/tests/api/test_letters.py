@@ -20,8 +20,10 @@ from starlette.formparsers import MultiPartParser
 from app.config import get_settings
 from app.logging_setup import configure_logging
 from app.main import create_app
+from app.schemas.letter import Redaction
 from tests.constants import ALLOWED_ORIGIN, FAKE_PDF_PASSWORD, FIXTURE_LETTERS_DIR
 from tests.pdf_builders import text_pdf
+from tests.redaction_helpers import load_gold_letter, restore
 
 ClientFactory = Callable[..., TestClient]
 
@@ -37,6 +39,12 @@ def _upload(
 
 def _fixture(file_name: str) -> bytes:
     return (FIXTURE_LETTERS_DIR / file_name).read_bytes()
+
+
+def _redactions(body: dict[str, object]) -> list[Redaction]:
+    raw = body["redactions"]
+    assert isinstance(raw, list)
+    return [Redaction.model_validate(item) for item in raw]
 
 
 @pytest.fixture
@@ -63,8 +71,8 @@ def test_clean_scan_is_read_with_high_confidence(client: TestClient) -> None:
     assert body["pages"][0]["source"] == "ocr"
     assert body["ocr_confidence"] > 85
     assert body["warnings"] == []
-    assert "Maksa summa viimeistään 15.3.2027." in body["text"]
-    assert "412,50 euroa" in body["text"]
+    assert "Maksa summa viimeistään 15.3.2027." in body["redacted_text"]
+    assert "412,50 euroa" in body["redacted_text"]
 
 
 def test_tilted_phone_photo_is_read(client: TestClient) -> None:
@@ -72,7 +80,7 @@ def test_tilted_phone_photo_is_read(client: TestClient) -> None:
 
     body = response.json()
     assert response.status_code == 200
-    assert "28.4.2027" in body["text"]
+    assert "28.4.2027" in body["redacted_text"]
     assert body["warnings"] == []
 
 
@@ -84,8 +92,10 @@ def test_text_layer_pdf_is_used_exactly_without_ocr(client: TestClient) -> None:
     assert body["pages"][0]["source"] == "text_layer"
     assert body["ocr_confidence"] is None
     expected = (FIXTURE_LETTERS_DIR / "vero_payment_reminder.txt").read_text(encoding="utf-8")
-    assert "Maksa summa viimeistään 15.3.2027." in body["text"]
-    assert body["text"].split() == expected.split()
+    assert "Maksa summa viimeistään 15.3.2027." in body["redacted_text"]
+    # Putting the original values back gives exactly the letter's text.
+    restored = restore(body["redacted_text"], _redactions(body))
+    assert restored.split() == expected.split()
 
 
 def test_scanned_pdf_goes_through_ocr(client: TestClient) -> None:
@@ -94,7 +104,7 @@ def test_scanned_pdf_goes_through_ocr(client: TestClient) -> None:
     body = response.json()
     assert response.status_code == 200
     assert body["pages"][0]["source"] == "ocr"
-    assert "vuokrasopimus" in body["text"]
+    assert "vuokrasopimus" in body["redacted_text"]
 
 
 def test_low_quality_photo_returns_text_with_a_low_confidence_warning(
@@ -105,7 +115,7 @@ def test_low_quality_photo_returns_text_with_a_low_confidence_warning(
     body = response.json()
     assert response.status_code == 200
     assert body["ocr_confidence"] < 85
-    assert body["text"].strip() != ""
+    assert body["redacted_text"].strip() != ""
     assert [warning["code"] for warning in body["warnings"]] == ["low_ocr_confidence"]
 
 
@@ -117,7 +127,7 @@ def test_blank_page_returns_a_no_text_warning(client: TestClient) -> None:
 
     body = response.json()
     assert response.status_code == 200
-    assert body["text"] == ""
+    assert body["redacted_text"] == ""
     assert [warning["code"] for warning in body["warnings"]] == ["no_text_found"]
 
 
@@ -225,17 +235,82 @@ def test_no_letter_data_is_left_in_the_temp_directory(
     assert list(temp_dir.iterdir()) == []
 
 
-def test_letter_text_is_not_written_to_the_logs(
+def test_no_personal_data_reaches_the_logs(
     client: TestClient, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    # The Migri letter holds every kind of personal data: name, HETU, address, phone
+    # and email. The text-layer PDF makes the input exact.
+    letter = load_gold_letter("migri_additional_information")
     # The app fixture configured logging before capsys started capturing.
-    configure_logging("INFO")
+    configure_logging("DEBUG")
 
-    response = _upload(client, _fixture("vero_payment_reminder.png"))
+    response = _upload(client, _fixture("migri_additional_information_text_layer.pdf"))
 
     assert response.status_code == 200
     log_output = capsys.readouterr().out
     log_lines = [json.loads(line) for line in log_output.splitlines() if line]
-    assert any(line["message"] == "Letter text extracted" for line in log_lines)
-    for fragment in ("Testi Testinen", "412,50", "Esimerkkikatu", "1234 5678 9012 3"):
-        assert fragment not in log_output
+    messages = {line["message"] for line in log_lines}
+    assert {"Letter text extracted", "Letter redacted"} <= messages
+    for value in letter.all_pii_values():
+        assert value not in log_output
+    for street_or_town in ("Esimerkkitie", "00500"):
+        assert street_or_town not in log_output
+
+
+def test_redaction_counts_are_the_only_redaction_detail_logged(
+    client: TestClient, capsys: pytest.CaptureFixture[str]
+) -> None:
+    configure_logging("INFO")
+
+    _upload(client, _fixture("migri_additional_information_text_layer.pdf"))
+
+    log_lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line]
+    [redaction_line] = [line for line in log_lines if line["message"] == "Letter redacted"]
+    assert redaction_line["redaction_counts"]["HETU"] == 1
+    assert "redactions" not in redaction_line
+
+
+# --- Redaction, end to end -------------------------------------------------------------
+
+
+def test_text_layer_letter_is_fully_redacted(client: TestClient) -> None:
+    letter = load_gold_letter("migri_additional_information")
+
+    response = _upload(client, _fixture("migri_additional_information_text_layer.pdf"))
+
+    body = response.json()
+    assert response.status_code == 200
+    for value in letter.all_pii_values():
+        assert value not in body["redacted_text"]
+    for value in letter.must_keep:
+        assert value in body["redacted_text"]
+    assert body["redaction_counts"]["HETU"] == 1
+    assert {"HETU", "ADDRESS", "PHONE", "EMAIL", "NAME"} <= set(body["redaction_counts"])
+
+
+def test_pages_are_redacted_too(client: TestClient) -> None:
+    response = _upload(client, _fixture("migri_additional_information_text_layer.pdf"))
+
+    [page] = response.json()["pages"]
+    assert "150385-925V" not in page["text"]
+    assert "[HETU_1]" in page["text"]
+
+
+def test_hetu_read_by_ocr_is_redacted(client: TestClient) -> None:
+    # OCR must read every character of the code exactly for the checksum to pass.
+    response = _upload(client, _fixture("migri_additional_information.png"))
+
+    body = response.json()
+    assert "150385-925V" not in body["redacted_text"]
+    assert {"placeholder": "[HETU_1]", "type": "HETU", "original": "150385-925V"} in body[
+        "redactions"
+    ]
+
+
+def test_address_split_by_ocr_is_redacted(client: TestClient) -> None:
+    # On this scan Tesseract puts a blank line between the street and postal lines.
+    response = _upload(client, _fixture("migri_additional_information.png"))
+
+    body = response.json()
+    assert "Esimerkkitie 10" not in body["redacted_text"]
+    assert "00500 Helsinki" not in body["redacted_text"]

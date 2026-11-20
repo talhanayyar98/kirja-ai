@@ -1,16 +1,18 @@
 """POST /letters/analyze: accepts an uploaded letter and returns its analysis.
 
-Phase 1 returns only the extracted text and its OCR confidence; redaction (Phase 2) and
-structured extraction (Phase 3) are added to the same endpoint later.
+Phase 2 returns the redacted text, the OCR confidence and the placeholder mapping;
+structured extraction (Phase 3) is added to the same endpoint later.
 
-HTTP layer only: it reads the upload, calls the intake service, and maps intake errors
-to status codes.
+HTTP layer only: it reads the upload, calls the pipeline, and maps intake errors to
+status codes.
 """
 
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
+from app import pipeline
 from app.config import Settings, get_settings
 from app.intake.errors import (
     FileTooLargeError,
@@ -20,8 +22,8 @@ from app.intake.errors import (
     UnreadableFileError,
     UnsupportedFileTypeError,
 )
-from app.intake.text_extraction import extract_text
-from app.schemas.letter import ExtractedText
+from app.privacy.redactor import Redactor
+from app.schemas.letter import AnalyzeLetterResponse
 
 router = APIRouter(prefix="/letters", tags=["letters"])
 
@@ -40,26 +42,30 @@ _ERROR_RESPONSES: dict[int | str, dict[str, str]] = {
 }
 
 
+@lru_cache
+def get_redactor() -> Redactor:
+    """The process-wide redactor. Cached because loading the spaCy model takes seconds.
+
+    A dependency, so tests can swap in a redactor with a fake name detector.
+    """
+    return Redactor.with_spacy_names()
+
+
 # A plain `def`: OCR is CPU-bound and blocking, so FastAPI runs this in a worker thread
 # instead of on the event loop.
 @router.post("/analyze", operation_id="analyzeLetter", responses=_ERROR_RESPONSES)
 def analyze_letter(
     file: Annotated[UploadFile, File(description="A photo or PDF of the letter.")],
     settings: Annotated[Settings, Depends(get_settings)],
-) -> ExtractedText:
-    """Extract the text of an uploaded letter (PDF, PNG or JPEG)."""
+    redactor: Annotated[Redactor, Depends(get_redactor)],
+) -> AnalyzeLetterResponse:
+    """Extract the text of an uploaded letter (PDF, PNG or JPEG) and redact personal data."""
     # Read at most one byte past the limit: enough to tell the file is too large without
     # reading all of it. FastAPI closes the upload after the response is sent (verified
     # in fastapi/routing.py), so the bytes live only in this request's memory.
     data = file.file.read(settings.max_upload_bytes + 1)
     try:
-        return extract_text(
-            data,
-            max_upload_bytes=settings.max_upload_bytes,
-            max_pdf_pages=settings.max_pdf_pages,
-            ocr_timeout_seconds=settings.ocr_timeout_seconds,
-            low_confidence_threshold=settings.ocr_low_confidence_threshold,
-        )
+        return pipeline.analyze_letter(data, settings, redactor)
     except IntakeError as error:
         raise HTTPException(status_code=_status_for(error), detail=error.user_message) from error
 

@@ -1,0 +1,26 @@
+KUVITTEELLINEN TESTIKIRJE - FICTIONAL TEST LETTER
+Ei oikea kirje. Not a real letter from any authority.
+
+Asunto Oy Esimerkkipiha
+TIEDOTE ASUKKAILLE
+
+Päiväys 5.5.2027
+
+Matti Meikäläinen
+Testikatu 2 B 7
+02100 Espoo
+
+Taloyhtiössä tehdään putkiremontti.
+Toimita huoneistosi avaimet huoltoyhtiölle
+viimeistään 31.5.2027.
+
+Remontin ylimääräinen vastike on 250,00 euroa.
+Maksa se tilille FI49 5000 9420 0287 30
+viitenumerolla 4321 8765 2.
+Eräpäivä on 15.6.2027.
+
+Lisätietoja antaa isännöitsijä Riikka Laaksonen,
+puh. 040 123 4567, riikka.laaksonen@example.com.
+
+Ystävällisin terveisin
+Asunto Oy Esimerkkipiha

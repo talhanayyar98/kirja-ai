@@ -1,0 +1,17 @@
+{
+  "_note": "Expected personal data in the FICTIONAL letter of the same name, and values that redaction must leave alone. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Testi Testinen"
+    ],
+    "ADDRESS": [
+      "Esimerkkikatu 1 A 1\n00100 Helsinki"
+    ]
+  },
+  "must_keep": [
+    "Verohallinto",
+    "412,50",
+    "15.3.2027",
+    "1234 5678 9012 3"
+  ]
+}

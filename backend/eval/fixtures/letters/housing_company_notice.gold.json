@@ -1,0 +1,28 @@
+{
+  "_note": "Expected personal data in the FICTIONAL letter of the same name, and values that redaction must leave alone. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Matti Meikäläinen",
+      "Riikka Laaksonen"
+    ],
+    "ADDRESS": [
+      "Testikatu 2 B 7\n02100 Espoo"
+    ],
+    "IBAN": [
+      "FI49 5000 9420 0287 30"
+    ],
+    "PHONE": [
+      "040 123 4567"
+    ],
+    "EMAIL": [
+      "riikka.laaksonen@example.com"
+    ]
+  },
+  "must_keep": [
+    "Asunto Oy Esimerkkipiha",
+    "250,00",
+    "31.5.2027",
+    "15.6.2027",
+    "4321 8765 2"
+  ]
+}
