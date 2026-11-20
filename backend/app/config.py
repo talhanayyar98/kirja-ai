@@ -8,7 +8,7 @@ through a request. Settings are added here phase by phase, only when code uses t
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
@@ -34,6 +34,24 @@ class Settings(BaseSettings):
 
     # Short on purpose: /health should answer quickly even when the database is down.
     db_connect_timeout_seconds: int = 2
+
+    # --- Letter intake (Phase 1) ---
+
+    # Largest accepted letter file, in bytes. Enforced on the request's Content-Length
+    # before the upload is parsed (see api/body_size_limit.py), and again on the file.
+    max_upload_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
+
+    # Official letters are a few pages long. The cap bounds OCR time for one request.
+    max_pdf_pages: int = Field(default=10, gt=0)
+
+    # Mean Tesseract word confidence (0-100) below which a page gets a "text may be
+    # unreliable" warning. Calibrated on the fictional fixtures: clean scans and photos
+    # scored 92-95, deliberately degraded photos 62-81, so 85 separates the groups.
+    # Confidence is only a proxy for correctness; see ADR-009 in docs/ARCHITECTURE.md.
+    ocr_low_confidence_threshold: float = Field(default=85.0, ge=0, le=100)
+
+    # Upper bound for one Tesseract run, so a pathological image cannot hold a worker.
+    ocr_timeout_seconds: int = Field(default=60, gt=0)
 
     @field_validator("cors_origins", mode="before")
     @classmethod

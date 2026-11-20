@@ -1,4 +1,4 @@
-"""FastAPI application factory: configures logging and CORS, and registers the routers.
+"""FastAPI application factory: configures logging, middleware and the routers.
 
 Run with: uvicorn app.main:create_app --factory
 A factory (instead of a module-level `app`) means importing this module has no side
@@ -8,9 +8,14 @@ effects, so tests and the OpenAPI export build the app only when they need it.
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health
+from app.api import health, letters
+from app.api.body_size_limit import BodySizeLimitMiddleware
 from app.config import get_settings
 from app.logging_setup import configure_logging
+
+# Room for the multipart framing around the file (boundaries, part headers) and small
+# form fields, on top of the file size limit itself.
+MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
 
 def create_app() -> FastAPI:
@@ -23,6 +28,13 @@ def create_app() -> FastAPI:
         version="0.1.0",
         description="Explains official Finnish letters with grounded, cited answers.",
     )
+    # Middleware added later wraps middleware added earlier, so CORS (added last) is the
+    # outermost layer: even a 413 from the size limit carries CORS headers, and the
+    # browser can show its message.
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        max_body_bytes=settings.max_upload_bytes + MULTIPART_OVERHEAD_BYTES,
+    )
     # Only the configured frontend origins may call the API from a browser, and only
     # with the methods and headers the frontend actually uses.
     app.add_middleware(
@@ -32,4 +44,5 @@ def create_app() -> FastAPI:
         allow_headers=["Content-Type"],
     )
     app.include_router(health.router)
+    app.include_router(letters.router)
     return app

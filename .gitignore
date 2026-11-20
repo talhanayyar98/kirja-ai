@@ -1,5 +1,5 @@
 # Operating system
-.DS_Store
+**/.DS_Store
 
 # Real environment files hold secrets and are never committed; the *.example files are.
 .env
