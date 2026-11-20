@@ -1,0 +1,24 @@
+KUVITTEELLINEN TESTIKIRJE - FICTIONAL TEST LETTER
+Ei oikea kirje. Not a real letter from any authority.
+
+Verohallinto
+MAKSUMUISTUTUS
+
+Päiväys 3.2.2027
+
+Testi Testinen
+Esimerkkikatu 1 A 1
+00100 Helsinki
+
+Hyvä vastaanottaja,
+
+tiedoissamme on maksamatonta jäännösveroa
+verovuodelta 2025. Maksamatta on 412,50 euroa.
+
+Maksa summa viimeistään 15.3.2027.
+Käytä maksaessasi viitenumeroa 1234 5678 9012 3.
+
+Jos olet jo maksanut, tämä muistutus ei koske sinua.
+
+Ystävällisin terveisin
+Verohallinto

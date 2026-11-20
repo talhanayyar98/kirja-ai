@@ -23,7 +23,7 @@ test: ## Run the backend test suite
 	cd $(BACKEND) && uv run pytest
 
 lint: ## Lint, format-check and type-check both apps
-	cd $(BACKEND) && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests
+	cd $(BACKEND) && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests eval
 	cd $(FRONTEND) && npm run lint && npm run format:check && npm run typecheck
 
 format: ## Auto-format both apps

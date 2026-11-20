@@ -6,8 +6,9 @@ of a letter and get a plain-language explanation, the deadlines, amounts and req
 actions (each linked to the sentence it came from), and a chat that answers only from
 the letter and public agency guidance, with citations.
 
-> **Status: Phase 0 (scaffold).** Only the plumbing exists so far: the backend, the
-> frontend, the database and a health check. The build plan is in
+> **Status: Phase 1 (document intake and OCR).** The backend turns an uploaded PDF, PNG
+> or JPEG into text, with an OCR confidence score and warnings. There is no redaction,
+> LLM analysis or upload page yet. The build plan is in
 > [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below claims more than what runs.
 
 Not legal or financial advice. Always check with the agency.
@@ -37,10 +38,26 @@ docker compose up --build   # same as: make dev
 
 All three services listen on 127.0.0.1 only.
 
+### Try the text extraction
+
+```sh
+curl -F "file=@backend/eval/fixtures/letters/vero_payment_reminder_photo.jpg" \
+  http://localhost:8000/letters/analyze
+```
+
+The response has the text of each page, whether it came from the PDF's text layer or
+from OCR, the mean OCR confidence (0-100), and warnings such as `low_ocr_confidence`.
+HEIC photos are not supported (see ADR-010); export them as JPEG first.
+
+The files in `backend/eval/fixtures/letters/` are **fictional** test letters with
+invented people and numbers. They are rendered from the `.txt` files by
+`uv run python -m eval.fixtures.generate_letters` (run in `backend/`).
+
 ## Develop without Docker
 
-Needs [uv](https://docs.astral.sh/uv/) and Node.js 24. The database still runs in Docker
-(`docker compose up db`).
+Needs [uv](https://docs.astral.sh/uv/), Node.js 24, and Tesseract with Finnish language
+data (on macOS: `brew install tesseract tesseract-lang`). The database still runs in
+Docker (`docker compose up db`).
 
 ```sh
 # Backend
@@ -62,7 +79,7 @@ npm run dev
 | Command          | What it does                                                       |
 | ---------------- | ------------------------------------------------------------------ |
 | `make dev`       | Build and start db, backend and frontend with Docker Compose       |
-| `make test`      | Run the backend tests (pytest)                                     |
+| `make test`      | Run the backend tests (pytest; needs Tesseract with Finnish data)  |
 | `make lint`      | ruff, ruff format check and mypy; ESLint, Prettier check and `tsc` |
 | `make format`    | Auto-format both apps                                              |
 | `make gen-types` | Regenerate the frontend's API types from the backend's OpenAPI schema |

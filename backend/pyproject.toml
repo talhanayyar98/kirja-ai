@@ -5,8 +5,13 @@ description = "Kirje backend: explains official Finnish letters with grounded, c
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "fastapi==0.165.0",
+    "numpy==2.5.5",
+    "pillow==13.0.0",
     "psycopg[binary]==3.3.9",
     "pydantic-settings==2.16.3",
+    "pypdfium2==5.15.2",
+    "pytesseract==0.3.13",
+    "python-multipart==0.0.34",
     "uvicorn==0.54.0",
 ]
 
@@ -15,7 +20,9 @@ dev = [
     "httpx2==2.16.2",
     "mypy==2.4.1",
     "pytest==9.2.0",
+    "reportlab==5.1.0",
     "ruff==0.17.6",
+    "types-reportlab==5.1.0.20261104",
 ]
 
 [tool.ruff]
@@ -48,6 +55,12 @@ plugins = ["pydantic.mypy"]
 # tests/ has no __init__.py files; resolve module names from the backend root instead.
 explicit_package_bases = true
 mypy_path = "."
+
+# These libraries ship no type information and have no stub package. Their return values
+# are typed explicitly where they enter our code (see intake/pdf_reader.py and ocr.py).
+[[tool.mypy.overrides]]
+module = ["pypdfium2", "pypdfium2.*", "pytesseract", "pytesseract.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

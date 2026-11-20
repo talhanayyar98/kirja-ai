@@ -37,6 +37,11 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     ports:
       - "127.0.0.1:8000:8000"
+    tmpfs:
+      # /tmp lives in memory: the temporary files that hold letter images during OCR
+      # (pytesseract) and large uploads (Starlette) never touch a disk, and nothing in
+      # /tmp survives a container restart. The size cap bounds the memory it can use.
+      - /tmp:size=256m
     depends_on:
       # Migrations run on startup, so wait until Postgres accepts connections.
       db:

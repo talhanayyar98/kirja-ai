@@ -24,10 +24,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/letters/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyze Letter
+         * @description Extract the text of an uploaded letter (PDF, PNG or JPEG).
+         */
+        post: operations["analyzeLetter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_analyzeLetter */
+        Body_analyzeLetter: {
+            /**
+             * File
+             * @description A photo or PDF of the letter.
+             */
+            file: string;
+        };
+        /**
+         * ExtractedText
+         * @description All text extracted from an uploaded letter.
+         */
+        ExtractedText: {
+            /** Text */
+            text: string;
+            /**
+             * Ocr Confidence
+             * @description Mean confidence over every OCR-recognised word in the document, 0-100. Null when no page needed OCR or no words were recognised.
+             */
+            ocr_confidence: number | null;
+            /** Pages */
+            pages: components["schemas"]["PageText"][];
+            /** Warnings */
+            warnings: components["schemas"]["ProcessingWarning"][];
+        };
         /**
          * HealthResponse
          * @description Whether the API is up, and whether it can reach its database.
@@ -43,6 +88,39 @@ export interface components {
              * @enum {string}
              */
             db: "ok" | "error";
+        };
+        /**
+         * PageText
+         * @description The text of one page and where it came from.
+         */
+        PageText: {
+            /** Page Number */
+            page_number: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "text_layer" | "ocr";
+            /** Text */
+            text: string;
+            /**
+             * Ocr Confidence
+             * @description Mean Tesseract word confidence, 0-100. Null for text-layer pages and for pages where no words were recognised.
+             */
+            ocr_confidence: number | null;
+        };
+        /**
+         * ProcessingWarning
+         * @description Something the user should know about the extracted text.
+         */
+        ProcessingWarning: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "low_ocr_confidence" | "no_text_found";
+            /** Message */
+            message: string;
         };
     };
     responses: never;
@@ -70,6 +148,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
+            };
+        };
+    };
+    analyzeLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_analyzeLetter"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractedText"];
+                };
+            };
+            /** @description The file is larger than the configured limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is not a PDF, PNG or JPEG (judged by its content). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file could not be read, has too many pages, or OCR timed out. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
