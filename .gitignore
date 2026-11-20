@@ -1,0 +1,16 @@
+# Operating system
+.DS_Store
+
+# Real environment files hold secrets and are never committed; the *.example files are.
+.env
+backend/.env
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Intermediate output of `make gen-types`; only frontend/src/lib/api-types.ts is committed.
+backend/openapi.json

@@ -1,0 +1,56 @@
+[project]
+name = "kirje-backend"
+version = "0.1.0"
+description = "Kirje backend: explains official Finnish letters with grounded, cited answers."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi==0.165.0",
+    "psycopg[binary]==3.3.9",
+    "pydantic-settings==2.16.3",
+    "uvicorn==0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2==2.16.2",
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import sorting
+    "B",        # bugbear: likely bugs
+    "UP",       # modern Python syntax
+    "N",        # naming
+    "SIM",      # simplifications
+    "S",        # security (bandit)
+    "ANN",      # every function has type hints
+    "D100",     # every module starts with a docstring (spec code-style rule)
+    "D104",     # every package __init__ starts with a docstring
+    "RUF",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest's plain `assert` is how tests are written.
+"tests/**" = ["S101"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+# tests/ has no __init__.py files; resolve module names from the backend root instead.
+explicit_package_bases = true
+mypy_path = "."
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+# importlib mode lets tests/api/ and tests/db/ mirror app/ without __init__.py files.
+addopts = ["--import-mode=importlib", "--strict-markers"]

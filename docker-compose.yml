@@ -1,0 +1,57 @@
+# Runs the whole system with one command: docker compose up --build
+# Values come from the root .env file (copy .env.example). A missing required value
+# stops compose with an error instead of starting with a blank setting.
+
+# Fixed project name, so containers, images and the volume are named kirje-* regardless of
+# the folder the repository is cloned into.
+name: kirje
+
+services:
+  db:
+    # Postgres with pgvector: one database for both vector and full-text search.
+    # Pinned to the pgvector release, not just the Postgres major version.
+    image: pgvector/pgvector:0.8.7-pg18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    volumes:
+      # Postgres 18 images keep their data under /var/lib/postgresql/18/docker, so the
+      # volume is mounted one level up.
+      - db-data:/var/lib/postgresql
+    ports:
+      # Bound to localhost only, for running the backend or psql outside Docker.
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      # The password is embedded in a URL, so it must use URL-safe characters.
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS in .env}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      # Migrations run on startup, so wait until Postgres accepts connections.
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Baked into the browser bundle at build time (see frontend/Dockerfile).
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?set NEXT_PUBLIC_API_URL in .env}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:
