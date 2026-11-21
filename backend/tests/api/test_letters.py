@@ -19,9 +19,9 @@ from starlette.formparsers import MultiPartParser
 
 from app.config import get_settings
 from app.logging_setup import configure_logging
-from app.main import create_app
 from app.schemas.letter import Redaction
 from tests.constants import ALLOWED_ORIGIN, FAKE_PDF_PASSWORD, FIXTURE_LETTERS_DIR
+from tests.llm_fakes import FakeLlmProvider, build_app
 from tests.pdf_builders import text_pdf
 from tests.redaction_helpers import load_gold_letter, restore
 
@@ -48,14 +48,16 @@ def _redactions(body: dict[str, object]) -> list[Redaction]:
 
 
 @pytest.fixture
-def client_with(test_environment: None, monkeypatch: pytest.MonkeyPatch) -> ClientFactory:
+def client_with(
+    test_environment: None, monkeypatch: pytest.MonkeyPatch, fake_llm: FakeLlmProvider
+) -> ClientFactory:
     """Build a client after overriding some settings through environment variables."""
 
     def build(**environment: str) -> TestClient:
         for name, value in environment.items():
             monkeypatch.setenv(name, value)
         get_settings.cache_clear()
-        return TestClient(create_app())
+        return TestClient(build_app(fake_llm))
 
     return build
 
