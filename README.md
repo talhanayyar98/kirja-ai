@@ -6,7 +6,7 @@ of a letter and get a plain-language explanation, the deadlines, amounts and req
 actions (each linked to the sentence it came from), and a chat that answers only from
 the letter and public agency guidance, with citations.
 
-> **Status: Phase 5 (chat with citations).** The backend turns an uploaded PDF, PNG
+> **Status: Phase 6 (actions).** The backend turns an uploaded PDF, PNG
 > or JPEG into text, replaces personal data with placeholders, and has an LLM extract the
 > deadlines, amounts, reference numbers and required actions from the redacted text.
 > Every item is then checked against the letter: its quote must be found in the text, and
@@ -15,6 +15,9 @@ the letter and public agency guidance, with citations.
 > InfoFinland, Vero, Kela, Migri and Traficom (Finnish and English) is searched by
 > meaning and by keyword, and `POST /chat` answers questions about the letter from the
 > letter and those pages, citing a letter line or a page after every claim, or refuses.
+> `POST /actions/ics` turns the verified deadlines into a calendar file with reminders,
+> and `POST /actions/reply-draft` drafts a reply or next-step checklist in Finnish and the
+> user's language, checked so that it holds no number the letter does not.
 > There is no upload or chat page yet. The build plan is in
 > [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below claims more than what runs.
 
@@ -130,6 +133,28 @@ regenerated once and then refused. How and why: ADR-029 to ADR-032 in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The backend now loads the embedding model
 at startup, so it needs the knowledge base ingested and about 1 GB more memory.
 
+### Calendar file and reply draft
+
+Both take the `analysis` exactly as `/letters/analyze` returned it.
+
+```sh
+# The verified deadlines as a .ics file: one all-day event each, with a reminder at
+# 09:00 three days before (ICS_REMINDER_DAYS_BEFORE).
+curl -H "Content-Type: application/json" http://localhost:8000/actions/ics \
+  -d '{"analysis": <analysis>}' -o kirje-deadlines.ics
+
+# A reply or next-step checklist in Finnish, plus a translation unless the language is fi.
+curl -H "Content-Type: application/json" http://localhost:8000/actions/reply-draft \
+  -d '{"letter": {"redacted_text": "<redacted_text>", "analysis": <analysis>}, "output_language": "en"}'
+```
+
+The calendar is built in memory and nothing in it is sent anywhere; a letter with no
+confirmed deadline returns 422. The draft is written by the LLM from the analysis only
+(redacted again first). It comes with `kind` (`reply` or `checklist`), the Finnish text,
+the translation and a `review_notice` that the UI must show. If the draft contains a
+number or placeholder that is not in the analysis, it is regenerated once, then refused
+with 502. How and why: ADR-033 and ADR-034 in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 The files in `backend/eval/fixtures/letters/` are **fictional** test letters with
 invented people and numbers. They are rendered from the `.txt` files by
 `uv run python -m eval.fixtures.generate_letters` (run in `backend/`). Each letter has a
@@ -142,6 +167,7 @@ must keep. Measurement and check scripts, run in `backend/`:
 | `uv run python -m eval.measure_grounding_threshold` | Similarity of true and false quotes, for the grounding threshold (ADR-019) |
 | `uv run python -m eval.measure_relevance_threshold` | Similarity of calibration questions to the knowledge base and to letters, for the chat's relevance threshold (ADR-030; needs the ingested database) |
 | `uv run python -m eval.chat_demo` | Five questions about a fictional letter with the **real** LLM (six paid calls) |
+| `uv run python -m eval.actions_demo <dir>` | Calendar files (into `<dir>`) and reply drafts for every fixture with the **real** LLM (at least eight paid calls) |
 | `uv run python -m eval.analyze_fixtures [--variant png]` | Full analysis of every fixture with the **real** LLM (needs the key; one paid call per letter) |
 
 ## Develop without Docker

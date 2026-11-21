@@ -100,3 +100,22 @@ def test_empty_embedding_prefixes_are_allowed(monkeypatch: pytest.MonkeyPatch) -
 
     assert settings.embedding_query_prefix == ""
     assert settings.embedding_passage_prefix == ""
+
+
+def test_the_calendar_reminder_defaults_to_three_days(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user@localhost/db")
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:3000")
+
+    assert Settings(_env_file=None).ics_reminder_days_before == 3
+
+
+@pytest.mark.parametrize("value", ["-1", "61", "three"])
+def test_an_invalid_calendar_reminder_is_rejected(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user@localhost/db")
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:3000")
+    monkeypatch.setenv("ICS_REMINDER_DAYS_BEFORE", value)
+
+    with pytest.raises(ValidationError, match="ics_reminder_days_before"):
+        Settings(_env_file=None)

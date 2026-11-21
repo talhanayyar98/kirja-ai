@@ -64,6 +64,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/actions/ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download Calendar
+         * @description Turn the analysis's verified deadlines into a .ics file, each with a reminder.
+         */
+        post: operations["downloadDeadlineCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/actions/reply-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply Draft
+         * @description Draft a reply or next-step checklist in Finnish and the user's language, to review.
+         */
+        post: operations["draftReply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -136,6 +176,14 @@ export interface components {
              * @enum {string}
              */
             output_language: "en" | "fi" | "sv" | "uk" | "ru" | "et" | "ar";
+        };
+        /**
+         * CalendarRequest
+         * @description The body of POST /actions/ics.
+         */
+        CalendarRequest: {
+            /** @description analysis from POST /letters/analyze. Its text is written into the calendar file as it is sent, placeholders included. */
+            analysis: components["schemas"]["LetterAnalysis"];
         };
         /**
          * ChatAnswer
@@ -229,6 +277,35 @@ export interface components {
             /** Description */
             description: string;
             source: components["schemas"]["SourceQuote"];
+        };
+        /**
+         * DraftLetter
+         * @description The letter a draft is written for, as POST /letters/analyze returned it.
+         */
+        DraftLetter: {
+            /**
+             * Redacted Text
+             * @description redacted_text from POST /letters/analyze, unchanged. Not sent to the AI service: it is only read so that new placeholders do not reuse the letter's numbers.
+             */
+            redacted_text: string;
+            /** @description analysis from POST /letters/analyze, unchanged. The draft is built from it. */
+            analysis: components["schemas"]["LetterAnalysis"];
+        };
+        /**
+         * DraftText
+         * @description The draft in one language.
+         */
+        DraftText: {
+            /**
+             * Title
+             * @description For a reply, the subject line of the message; for a checklist, a short heading.
+             */
+            title: string;
+            /**
+             * Body
+             * @description For a reply, the message from greeting to signature; for a checklist, one step per line, each line starting with "- ". Plain text. Parts the user must fill in are written in parentheses, such as (your name).
+             */
+            body: string;
         };
         /**
          * GuidanceCitation
@@ -414,6 +491,45 @@ export interface components {
             original: string;
         };
         /**
+         * ReplyDraft
+         * @description The response of POST /actions/reply-draft: a draft for the user to review.
+         */
+        ReplyDraft: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "reply" | "checklist";
+            /** @description The draft in Finnish, the one to send or follow. */
+            finnish: components["schemas"]["DraftText"];
+            /** @description The same draft in output_language, so the user can understand the Finnish one. Null when output_language is Finnish. */
+            translation: components["schemas"]["DraftText"] | null;
+            /**
+             * Review Notice
+             * @description Written by the backend, in output_language: says the text is an AI draft to check against the letter before it is sent or acted on. The UI must show it.
+             */
+            review_notice: string;
+            /**
+             * Redactions
+             * @description Placeholders created for this request, if the analysis sent back contained personal data, so the browser can show the real values. Never stored or logged.
+             */
+            redactions: components["schemas"]["Redaction"][];
+        };
+        /**
+         * ReplyDraftRequest
+         * @description The body of POST /actions/reply-draft.
+         */
+        ReplyDraftRequest: {
+            letter: components["schemas"]["DraftLetter"];
+            /**
+             * Output Language
+             * @description The user's language, as an ISO 639-1 code. The draft is always written in Finnish, and also in this language unless it is Finnish.
+             * @default en
+             * @enum {string}
+             */
+            output_language: "en" | "fi" | "sv" | "uk" | "ru" | "et" | "ar";
+        };
+        /**
          * RequiredAction
          * @description Something the recipient has to do.
          */
@@ -578,6 +694,77 @@ export interface operations {
             };
             /** @description The knowledge base could not be searched. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    downloadDeadlineCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description An iCalendar file (RFC 5545) with one all-day event per deadline. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": string;
+                };
+            };
+            /** @description The analysis has no verified deadline. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    draftReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The AI service failed, or wrote a draft with numbers or placeholders that are not in the analysis, twice. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

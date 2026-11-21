@@ -42,6 +42,22 @@ flowchart TD
 
 `app/chat/answerer.py` is the only code that orders these steps.
 
+### Turning a letter into actions (POST /actions/ics, POST /actions/reply-draft)
+
+```mermaid
+flowchart TD
+    analysis["Request: the analysis from /letters/analyze<br/>(+ redacted letter text for the draft)"] --> ics["Calendar file<br/>verified deadlines → all-day events,<br/>reminder at 09:00, 3 days before"]
+    ics --> download["text/calendar download<br/>built in memory, nothing sent anywhere"]
+    analysis --> redact["Redaction again<br/>every text field of the analysis"]
+    redact -- "redacted analysis only, as JSON" --> llm["LLM, structured output<br/>kind + Finnish draft (+ translation)"]
+    llm --> check{"Every number and placeholder<br/>in the analysis?"}
+    check -- "no: regenerate once" --> llm
+    check -- "no, twice" --> error["502: no draft"]
+    check -- "yes" --> draft["Draft + the backend's review notice<br/>in the user's language"]
+```
+
+`app/actions/reply_draft.py` is the only code that orders the draft's steps.
+
 ### Building the knowledge base (make ingest)
 
 ```mermaid
@@ -715,4 +731,78 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   they are the same person. The browser keeps the user's own words in the history, so a
   value typed in an earlier message is redacted again on every request; that is
   consistent within one request, which is all the model sees.
+
+### ADR-033: Deadlines become floating all-day events with a 09:00 reminder
+
+- **Context:** the spec asks for the verified deadlines as a .ics file with a reminder
+  three days before, the number of days configurable.
+- **Decision** (`actions/ics.py`, icalendar 7.3.2):
+  - One all-day event per verified deadline (`DTSTART;VALUE=DATE`, exclusive `DTEND` the
+    next day), with no time zone. "Viimeistään 15.3.2027" names a day, not a moment, and a
+    floating date stays on 15 March in any time zone the user's calendar uses.
+  - One `DISPLAY` reminder at 09:00, `ICS_REMINDER_DAYS_BEFORE` days before (default 3,
+    0–60). A relative trigger on an all-day event counts from the start of its day, so
+    "3 days before" alone would fire at midnight; the trigger is −3 days + 9 hours,
+    written `-P2DT15H`.
+  - Every word comes from the analysis: the summary is "sender: description", the notes
+    are the actions whose `deadline_ref` points at the deadline, then the letter's own
+    sentence in quotes. There is no fixed text, so nothing to translate or get wrong.
+  - The UID is a SHA-256 of date, description and quote (`…@kirje.invalid`): importing
+    the same file again updates the events instead of duplicating them. Including the
+    description keeps two deadlines quoted from one sentence apart.
+  - `TRANSP:TRANSPARENT`, so a deadline does not mark the day as busy; `METHOD:PUBLISH`,
+    so clients treat the file as a calendar to import, not an invitation to answer.
+  - Deadlines whose quote is not verified are left out (in a real response there are
+    none); an analysis with no verified deadline is a 422.
+- **Placeholders:** the backend writes the text it is sent. With the redacted analysis,
+  the calendar shows `[IBAN_1]` where the account number is. The browser can put the
+  original values back before sending, since nothing here leaves the server and nothing
+  is logged; whether it should is a Phase 7 decision.
+- **Verified:** the tests read the file back with icalendar's parser (dates, trigger,
+  text with commas and semicolons, the alarm falling on 12 March at 09:00 for a 15 March
+  deadline). **Not yet verified:** importing it into Google Calendar or Apple Calendar,
+  and whether each app keeps the reminder on import.
+- **Consequences:** past deadlines are exported too (the frontend shows days remaining
+  and can leave them out).
+
+### ADR-034: The reply draft is built from the redacted analysis, and its numbers are checked
+
+- **Context:** the spec asks for a short, polite reply or next-step checklist, in Finnish
+  and the user's language, built from the analysis and marked as a draft. The user may
+  send it to an agency or follow it, so an invented reference number or amount is the
+  worst error the draft can contain.
+- **Decision** (`actions/reply_draft.py`):
+  1. **Redact again.** Every text field of the analysis goes through the redactor, as in
+     ADR-032: the analysis comes from the browser, and a Phase 7 frontend that shows
+     original values could send them back. The letter's redacted text is part of the same
+     redaction call only so that a new placeholder continues the letter's numbering
+     (otherwise a new `[NAME_1]` could collide with the letter's); it is not sent to the
+     LLM. `analysis_texts.map_texts` lists the text fields once, for both the redaction
+     and the check.
+  2. **The LLM decides the kind first:** `reply` when the letter asks the recipient to
+     answer or send information or documents, `checklist` otherwise. It writes the draft
+     in Finnish, and a translation into the user's language. Two schemas
+     (`FinnishDraft`, `TranslatedDraft`) instead of a nullable translation, so a
+     translation cannot be missing when needed or written when not.
+  3. **Check the numbers in code** (`actions/draft_check.py`). Every run of digits in the
+     draft (outside placeholders) must equal, as an integer, a number of the analysis:
+     the digit runs of its text, the day, month and year of each deadline, the whole and
+     decimal parts of each amount, and each reference number without spaces. Every
+     placeholder must occur in the analysis. On a problem the draft is regenerated once
+     with the problems listed; a second failure is a 502, not a draft with an invented
+     number. The prompt forbids dating the draft and numbering steps, the two ways a
+     correct draft would otherwise contain numbers of its own.
+  4. **Mark it.** The response carries a review notice written by the backend in the
+     user's language (`actions/review_notices.py`, like the chat's refusals), which the UI
+     must show. Fill-ins the user must supply (their name, the attachments) are written
+     in parentheses.
+- **Why the analysis and not the letter:** the spec says so, and the analysis is the
+  verified part of the letter: every item in it was found in the text. The draft cannot
+  pick up an unverified detail the extraction left out.
+- **What the check cannot catch:** numbers written as words, right numbers in the wrong
+  place, invented facts without digits (an office name, a claim about the recipient).
+  The prompt forbids those; the review notice tells the user to check.
+- **Consequences:** one or two LLM calls per draft; the browser sends the letter text
+  along with the analysis (a few kilobytes). None of the review notices' translations
+  has been checked by a native speaker yet.
 

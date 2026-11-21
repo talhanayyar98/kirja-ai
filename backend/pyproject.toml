@@ -9,6 +9,7 @@ dependencies = [
     "fastapi==0.165.0",
     "fi-core-news-lg",
     "httpx==0.28.1",
+    "icalendar==7.3.2",
     "numpy==2.5.5",
     "pillow==13.0.0",
     "psycopg[binary]==3.3.9",
@@ -58,9 +59,10 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # pytest's plain `assert` is how tests are written.
 "tests/**" = ["S101"]
-# The refusal translations: Ukrainian and Russian one-letter words such as "у" and "і"
-# are flagged because they look like the Latin letters y and i. They are meant.
+# The refusal and review-notice translations: Ukrainian and Russian one-letter words such
+# as "у" and "і" are flagged because they look like the Latin letters y and i. They are meant.
 "app/chat/refusals.py" = ["RUF001"]
+"app/actions/review_notices.py" = ["RUF001"]
 
 [tool.mypy]
 strict = true
