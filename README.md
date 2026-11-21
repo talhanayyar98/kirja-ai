@@ -6,14 +6,16 @@ of a letter and get a plain-language explanation, the deadlines, amounts and req
 actions (each linked to the sentence it came from), and a chat that answers only from
 the letter and public agency guidance, with citations.
 
-> **Status: Phase 3 (structured extraction and grounding).** The backend turns an
-> uploaded PDF, PNG or JPEG into text, replaces personal data with placeholders, and has
-> an LLM extract the deadlines, amounts, reference numbers and required actions from the
-> redacted text. Every item is then checked against the letter: its quote must be found
-> in the text, and dates and amounts are read from the letter itself. Items that cannot
-> be confirmed are listed as uncertainties, not facts. There is no chat or upload page
-> yet. The build plan is in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below
-> claims more than what runs.
+> **Status: Phase 4 (knowledge base ingestion).** The backend turns an uploaded PDF, PNG
+> or JPEG into text, replaces personal data with placeholders, and has an LLM extract the
+> deadlines, amounts, reference numbers and required actions from the redacted text.
+> Every item is then checked against the letter: its quote must be found in the text, and
+> dates and amounts are read from the letter itself. Items that cannot be confirmed are
+> listed as uncertainties, not facts. A separate command builds a knowledge base from 34
+> public InfoFinland and vero.fi guidance pages (Finnish and English) and searches it by
+> meaning, by keyword, and both combined. There is no chat or upload page yet. The build
+> plan is in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below claims more than
+> what runs.
 
 Not legal or financial advice. Always check with the agency.
 
@@ -34,7 +36,7 @@ Needs Docker with Compose v2.
 
 ```sh
 cp .env.example .env        # then set POSTGRES_PASSWORD (letters, digits, - and _ only),
-                            # ANTHROPIC_API_KEY and LLM_MODEL
+                            # ANTHROPIC_API_KEY, LLM_MODEL and EMBEDDING_MODEL
 docker compose up --build   # same as: make dev
 ```
 
@@ -73,6 +75,29 @@ What is and is not redacted, and how well name detection works, is in
 The first Docker build downloads spaCy's Finnish model (231 MB). It is licensed
 CC BY-SA 4.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+### The knowledge base
+
+The chat (Phase 5) will answer from public guidance pages. They are listed, with the
+review of each site's robots.txt and terms of use, in
+[backend/app/knowledge/sources.yaml](backend/app/knowledge/sources.yaml): 22 InfoFinland
+pages (CC BY 4.0) and 12 vero.fi pages (free reuse). Kela, Migri and Traficom were
+reviewed and left out; ADR-023 says why.
+
+```sh
+docker compose up db        # the database must be running
+make ingest                 # fetch, clean, chunk, embed and store (34 pages, 5 s apart per site)
+cd backend && uv run python -m app.retrieval.debug "Milloin jäännösvero pitää maksaa?"
+```
+
+`make ingest` waits at least 5 seconds between requests to one site, obeys robots.txt,
+and sends `INGEST_USER_AGENT` (add your contact details to it in `backend/.env`). The
+first run downloads the embedding model (about 1 GB). Running it again re-embeds only
+pages whose content changed, and deletes pages removed from `sources.yaml`; a page that
+fails keeps its old version, and the command exits with status 1. The debug command
+prints the top vector, keyword and hybrid results side by side. How cleaning, chunking,
+embedding and search work: ADR-023 to ADR-027 in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 The files in `backend/eval/fixtures/letters/` are **fictional** test letters with
 invented people and numbers. They are rendered from the `.txt` files by
 `uv run python -m eval.fixtures.generate_letters` (run in `backend/`). Each letter has a
@@ -94,8 +119,8 @@ Docker (`docker compose up db`).
 ```sh
 # Backend
 cd backend
-cp .env.example .env        # same database password as the root .env; set ANTHROPIC_API_KEY
-                            # and LLM_MODEL (tests never read this file)
+cp .env.example .env        # same database password as the root .env; set ANTHROPIC_API_KEY,
+                            # LLM_MODEL and EMBEDDING_MODEL (tests never read this file)
 uv sync
 uv run uvicorn app.main:create_app --factory --reload
 
@@ -112,12 +137,21 @@ npm run dev
 | Command          | What it does                                                       |
 | ---------------- | ------------------------------------------------------------------ |
 | `make dev`       | Build and start db, backend and frontend with Docker Compose       |
-| `make test`      | Run the backend tests (pytest; needs Tesseract with Finnish data). The LLM is faked: tests never call the API |
+| `make test`      | Run the backend tests (pytest; needs Tesseract with Finnish data). The LLM, the embedding model and the web are faked |
 | `make lint`      | ruff, ruff format check and mypy; ESLint, Prettier check and `tsc` |
 | `make format`    | Auto-format both apps                                              |
 | `make gen-types` | Regenerate the frontend's API types from the backend's OpenAPI schema |
-| `make ingest`    | Fill the knowledge base (Phase 4, not built yet)                   |
+| `make ingest`    | Fetch the pages in `sources.yaml` and fill the knowledge base      |
 | `make eval`      | Run the evaluation harness (Phase 8, not built yet)                |
+
+The SQL tests (full-text search, pgvector, ingestion) need Postgres and are skipped
+unless `KIRJE_TEST_DATABASE_URL` is set. Each test works in its own temporary schema, so
+the compose database is safe to use (ADR-028):
+
+```sh
+cd backend
+KIRJE_TEST_DATABASE_URL=postgresql://kirje:<password>@localhost:5432/kirje uv run pytest
+```
 
 ## Repository layout
 

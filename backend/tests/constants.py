@@ -11,6 +11,7 @@ ALLOWED_ORIGIN = "http://localhost:3000"
 # Deliberately fake, and without the real key prefix so secret scanners don't flag it.
 FAKE_ANTHROPIC_API_KEY = "fake-anthropic-api-key-for-tests"
 FAKE_LLM_MODEL = "fake-model-for-tests"
+FAKE_EMBEDDING_MODEL = "fake-embedding-model-for-tests"
 # Nothing listens here. If a test ever reached the real SDK, the call would fail at once
 # instead of going to the real API.
 UNREACHABLE_ANTHROPIC_BASE_URL = "http://127.0.0.1:1"

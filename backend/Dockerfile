@@ -31,5 +31,11 @@ COPY scripts ./scripts
 RUN useradd --create-home --uid 10001 kirje
 USER kirje
 
+# Created here, owned by kirje, so the model-cache volume mounted on it (see
+# docker-compose.yml) is writable by the app. Hugging Face's library would otherwise also
+# send usage telemetry when it downloads the embedding model; that is switched off.
+RUN mkdir -p /home/kirje/.cache/huggingface
+ENV HF_HUB_DISABLE_TELEMETRY=1
+
 EXPOSE 8000
 CMD ["./scripts/start.sh"]

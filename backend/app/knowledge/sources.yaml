@@ -1,3 +1,194 @@
-# Curated public guidance pages to ingest (URL, organisation, language, topic tags).
-# Filled in during Phase 4, only after each site's robots.txt and terms of use have been
-# reviewed and approved.
+# Curated public guidance pages for the knowledge base, read by app/knowledge/sources.py.
+#
+# Every site below had its robots.txt and terms of use reviewed on 2026-11-21 before any
+# page was added. Only sites whose terms allow reuse are listed. Each URL was opened and its
+# title checked; the URL is the final one after redirects, because the fetcher refuses
+# redirects to another host.
+#
+# Reviewed and NOT included (see docs/ARCHITECTURE.md, ADR-023):
+#   - kela.fi: terms allow reuse with attribution, if the copy is kept up to date, but the
+#     server answers automated HTTP clients with an empty redirect instead of the page.
+#     Getting around that would not be polite fetching, so Kela is left out unless Kela
+#     agrees to it.
+#   - migri.fi: "the Finnish Immigration Service ... has the rights to the material";
+#     use requires contacting their Press and Communications Services.
+#   - traficom.fi: no terms for the website's text could be found (only a CC BY 4.0
+#     licence for its geodata).
+# Kela, Migri and Traficom topics are covered here through InfoFinland's CC BY pages.
+
+organisations:
+  infofinland:
+    name: InfoFinland
+    terms_url: https://infofinland.fi/en/open-data
+    # Attribution: credit InfoFinland.fi, link to it, name the licence and say if the
+    # text was changed. Chunks are excerpts, which citations must make clear. The
+    # licence does not cover images, and none are ingested.
+    licence: CC BY 4.0 (texts only, not images)
+    content_selector: main
+    remove_selectors:
+      # A hidden duplicate of the page title ("InfoFinland - Tax card") for screen readers.
+      - .if-screenreader-only
+
+  vero:
+    name: Verohallinto (Finnish Tax Administration)
+    terms_url: https://www.vero.fi/tietoa-verohallinnosta/yhteystiedot-ja-asiointi/asioi-verkossa/vero.fi-sisaltokuvaus-ja-sisaltojen-hyodyntaminen
+    # The terms state that vero.fi guidance is not protected by copyright, may be reused
+    # freely, and may be crawled and indexed by machines, including AI bots. The
+    # Tax Administration's name and logo must not suggest it endorses the reuse.
+    licence: Free reuse; not protected by copyright (vero.fi terms of use)
+    content_selector: main
+    remove_selectors:
+      # Hidden labels such as "Attention section starts".
+      - .sr-only
+      # The EU "Your Europe" feedback box and promotional banners.
+      - .sdg-feedback
+      - .banner-block
+      # "Are you looking for these?" link lists, keyword tags and the "Page last
+      # updated" line: navigation, not guidance.
+      - .current-topic-block
+      - .page-modified
+
+pages:
+  # --- Taxes (Vero letters: tax decisions, back taxes, payment reminders) ---
+  - url: https://infofinland.fi/en/work-and-enterprise/taxation
+    organisation: infofinland
+    language: en
+    topics: [tax]
+  - url: https://infofinland.fi/fi/work-and-enterprise/taxation
+    organisation: infofinland
+    language: fi
+    topics: [tax]
+  - url: https://infofinland.fi/en/work-and-enterprise/taxation/tax-card
+    organisation: infofinland
+    language: en
+    topics: [tax, tax-card]
+  - url: https://infofinland.fi/fi/work-and-enterprise/taxation/tax-card
+    organisation: infofinland
+    language: fi
+    topics: [tax, tax-card]
+  - url: https://infofinland.fi/en/work-and-enterprise/taxation/tax-return-and-tax-decision
+    organisation: infofinland
+    language: en
+    topics: [tax, tax-return, tax-decision]
+  - url: https://infofinland.fi/fi/work-and-enterprise/taxation/tax-return-and-tax-decision
+    organisation: infofinland
+    language: fi
+    topics: [tax, tax-return, tax-decision]
+  - url: https://www.vero.fi/en/individuals/tax-cards-and-tax-returns/tax_card/
+    organisation: vero
+    language: en
+    topics: [tax, tax-card]
+  - url: https://www.vero.fi/henkiloasiakkaat/verokortti-ja-veroilmoitus/verokortti/
+    organisation: vero
+    language: fi
+    topics: [tax, tax-card]
+  - url: https://www.vero.fi/en/individuals/tax-cards-and-tax-returns/your_tax_return_and_tax_assessment_deci/tax-decision/
+    organisation: vero
+    language: en
+    topics: [tax, tax-decision]
+  - url: https://www.vero.fi/henkiloasiakkaat/verokortti-ja-veroilmoitus/veroilmoitus_ja_verotuspaato/verotusp%C3%A4%C3%A4t%C3%B6s/
+    organisation: vero
+    language: fi
+    topics: [tax, tax-decision]
+  - url: https://www.vero.fi/en/individuals/payments/back-taxes/payment-instructions/
+    organisation: vero
+    language: en
+    topics: [tax, back-tax, payment]
+  - url: https://www.vero.fi/henkiloasiakkaat/maksaminen/jaannosveron-maksaminen/maksuohjeet/
+    organisation: vero
+    language: fi
+    topics: [tax, back-tax, payment]
+  - url: https://www.vero.fi/en/individuals/payments/paying-taxes/
+    organisation: vero
+    language: en
+    topics: [tax, payment]
+  - url: https://www.vero.fi/henkiloasiakkaat/maksaminen/nain-maksat/
+    organisation: vero
+    language: fi
+    topics: [tax, payment]
+  - url: https://www.vero.fi/en/individuals/payments/financial-difficulties/payment-arrangement/
+    organisation: vero
+    language: en
+    topics: [tax, payment, payment-arrangement]
+  - url: https://www.vero.fi/henkiloasiakkaat/maksaminen/maksuvaikeudet/maksujarjestely/
+    organisation: vero
+    language: fi
+    topics: [tax, payment, payment-arrangement]
+  - url: https://www.vero.fi/en/individuals/payments/refunds/
+    organisation: vero
+    language: en
+    topics: [tax, refund]
+  - url: https://www.vero.fi/henkiloasiakkaat/maksaminen/veronpalautukset/
+    organisation: vero
+    language: fi
+    topics: [tax, refund]
+
+  # --- Social security and benefits (Kela letters) ---
+  - url: https://infofinland.fi/en/settling-in-finland/finnish-social-security
+    organisation: infofinland
+    language: en
+    topics: [social-security, kela]
+  - url: https://infofinland.fi/fi/settling-in-finland/finnish-social-security
+    organisation: infofinland
+    language: fi
+    topics: [social-security, kela]
+  - url: https://infofinland.fi/en/housing/housing-allowance
+    organisation: infofinland
+    language: en
+    topics: [kela, housing-allowance]
+  - url: https://infofinland.fi/fi/housing/housing-allowance
+    organisation: infofinland
+    language: fi
+    topics: [kela, housing-allowance]
+  - url: https://infofinland.fi/en/work-and-enterprise/if-you-become-unemployed/unemployment-benefit
+    organisation: infofinland
+    language: en
+    topics: [kela, unemployment]
+  - url: https://infofinland.fi/en/health/support-during-illness
+    organisation: infofinland
+    language: en
+    topics: [kela, sickness]
+  - url: https://infofinland.fi/en/settling-in-finland/cost-of-living-in-finland/financial-problems
+    organisation: infofinland
+    language: en
+    topics: [debt, payment]
+
+  # --- Residence permits and registration (Migri and DVV letters) ---
+  - url: https://infofinland.fi/en/moving-to-finland/non-eu-citizens/residence-permit-extension
+    organisation: infofinland
+    language: en
+    topics: [residence-permit, migri]
+  - url: https://infofinland.fi/fi/moving-to-finland/non-eu-citizens/residence-permit-extension
+    organisation: infofinland
+    language: fi
+    topics: [residence-permit, migri]
+  - url: https://infofinland.fi/en/moving-to-finland/non-eu-citizens/residence-permit-problems
+    organisation: infofinland
+    language: en
+    topics: [residence-permit, migri]
+  - url: https://infofinland.fi/fi/moving-to-finland/non-eu-citizens/residence-permit-problems
+    organisation: infofinland
+    language: fi
+    topics: [residence-permit, migri]
+  - url: https://infofinland.fi/en/moving-to-finland/non-eu-citizens/negative-residence-permit-decision
+    organisation: infofinland
+    language: en
+    topics: [residence-permit, migri, appeal]
+  - url: https://infofinland.fi/en/moving-to-finland/registering-as-a-resident
+    organisation: infofinland
+    language: en
+    topics: [registration, dvv]
+
+  # --- Housing (housing company and landlord letters) ---
+  - url: https://infofinland.fi/en/housing/rights-and-obligations-of-occupants
+    organisation: infofinland
+    language: en
+    topics: [housing, housing-company]
+  - url: https://infofinland.fi/fi/housing/rights-and-obligations-of-occupants
+    organisation: infofinland
+    language: fi
+    topics: [housing, housing-company]
+  - url: https://infofinland.fi/en/housing/rental-home/tenancy-agreement
+    organisation: infofinland
+    language: en
+    topics: [housing, tenancy]

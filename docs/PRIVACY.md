@@ -3,12 +3,17 @@
 What data goes where, what is redacted, and what is stored. This file is updated in
 every phase that changes the data flow.
 
-## Current state (Phase 3)
+## Current state (Phase 4)
 
 The backend accepts an uploaded letter, extracts its text locally, replaces personal data
 with placeholders, and sends **only the redacted text** to an LLM (Anthropic's Messages
 API) to extract deadlines, amounts and actions. Nothing from the letter is stored by the
 backend.
+
+Phase 4 adds a knowledge base of public guidance pages. It holds no user data: it is
+built by a command-line tool from the pages listed in `sources.yaml`, and nothing a user
+uploads or asks is written to it. The embedding model runs inside the backend, so text
+is never sent to an outside service to be embedded.
 
 ### Data flow
 
@@ -27,6 +32,10 @@ backend.
 | Database migration records (`schema_migrations`) | The Postgres volume `kirje_db-data` | Until the volume is deleted |
 | Next.js usage telemetry | Not sent from the Docker image (`NEXT_TELEMETRY_DISABLED=1`). Sent by local `npm run dev` unless disabled with `npx next telemetry disable` | n/a |
 | Web fonts | Not fetched: the frontend uses system fonts | n/a |
+| Knowledge base: public guidance pages, their chunks and embeddings | The Postgres volume `kirje_db-data` (`knowledge_pages`, `knowledge_chunks`) | Until the page leaves `sources.yaml` and ingestion runs again, or the volume is deleted |
+| Ingestion requests to infofinland.fi and vero.fi | Those sites see the server's IP address and the `INGEST_USER_AGENT` string; nothing else is sent (plain GET requests, no cookies kept between runs) | Their own logs, under their own policies |
+| Embedding model download | Hugging Face sees the server's IP address when the model is first downloaded. Its library's telemetry is switched off (`HF_HUB_DISABLE_TELEMETRY=1` in the Docker image and in `make ingest`) | Model files: the `kirje_model-cache` volume, or `~/.cache/huggingface` outside Docker |
+| Retrieval debug queries (`python -m app.retrieval.debug`) | Embedded locally and searched in Postgres; printed to the terminal only | Not kept |
 
 In Docker, `/tmp` in the backend container is an in-memory tmpfs, so the temporary files
 above never reach a disk and do not survive a container restart. When the backend is

@@ -23,6 +23,30 @@ flowchart TD
 `app/pipeline.py` is the only code that orders these steps. The chat (retrieve → answer →
 cite) is added in later phases; see [PROJECT_SPEC.md](PROJECT_SPEC.md).
 
+### Building the knowledge base (make ingest)
+
+```mermaid
+flowchart TD
+    sources["sources.yaml<br/>reviewed sites and pages"] --> fetch["Polite fetch<br/>robots.txt, 5 s per site, own user agent"]
+    fetch --> clean["Clean<br/>site's content selector → title + sections by heading"]
+    clean --> hash{"Content hash<br/>changed?"}
+    hash -- "no" --> touch["Update fetched_at only"]
+    hash -- "yes" --> chunk["Chunk<br/>by heading, 1200 chars, 200 overlap"]
+    chunk --> embed["Embed locally<br/>multilingual-e5, 'passage: ' + headings + text"]
+    embed --> store[("knowledge_pages +<br/>knowledge_chunks<br/>(vector + tsvector)")]
+```
+
+### Searching it (python -m app.retrieval.debug "question")
+
+```mermaid
+flowchart LR
+    question["Question"] --> vector["Vector search<br/>'query: ' + question, cosine"]
+    question --> keyword["Keyword search<br/>OR query, parsed with each<br/>chunk's finnish/english config"]
+    vector --> rrf["Reciprocal Rank Fusion<br/>k = 60"]
+    keyword --> rrf
+    rrf --> results["Ranked chunks with URL,<br/>heading path, fetched_at"]
+```
+
 ## Decisions
 
 Each entry is short on purpose: the context, the decision, and what it costs.
@@ -369,3 +393,164 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   the first test would catch a regression.
 - **Consequences:** the SDK's request-level debug output is unavailable. What is logged
   per call: model, request ID, stop reason, input and output tokens, latency.
+
+### ADR-023: Only sites whose terms allow reuse, fetched politely
+
+- **Context:** the spec asks for a curated list of public guidance pages, and for each
+  site's robots.txt and terms of use to be checked before anything is ingested.
+- **Review (2026-11-21):**
+
+  | Site | robots.txt | Terms of use for the site's text | Decision |
+  | ---- | ---------- | -------------------------------- | -------- |
+  | infofinland.fi | allows everything | [CC BY 4.0](https://infofinland.fi/en/open-data) for all texts, not images; credit InfoFinland.fi with a link, name the licence, say if changed | **Included** (22 pages, en + fi) |
+  | vero.fi | no rules | [Not protected by copyright, free reuse](https://www.vero.fi/tietoa-verohallinnosta/yhteystiedot-ja-asiointi/asioi-verkossa/vero.fi-sisaltokuvaus-ja-sisaltojen-hyodyntaminen); crawling and indexing by machines, "AI bots" included, explicitly allowed; name and logo must not suggest endorsement | **Included** (12 pages, en + fi) |
+  | kela.fi | allows guidance pages | [Free use with attribution](https://www.kela.fi/web/en/about-this-website), if the copy is kept up to date | **Left out**: the server answers non-browser HTTP clients with a redirect to an empty location. Getting around that would not be polite fetching |
+  | migri.fi | allows guidance pages, `Crawl-delay: 5` | [All rights reserved](https://migri.fi/en/about-this-site); use of the material goes through their communications services | **Left out** unless Migri gives permission |
+  | traficom.fi | allows everything | No terms for the website's text found (only CC BY 4.0 for geodata) | **Left out** until the terms are clear |
+
+  Kela, Migri and Traficom topics (benefits, residence permits, registration) are covered
+  through InfoFinland's CC BY pages, which are written for the same audience.
+- **Fetching rules** (`knowledge/fetcher.py`): robots.txt is read before a site's first
+  page and obeyed, including our own user agent's rules. A missing robots.txt allows
+  everything; a server error means "fetch nothing", as RFC 9309 requires; 401/403 also
+  mean "fetch nothing" (stricter than the RFC, same as Python's robotparser). Requests
+  are sequential, at least `INGEST_MIN_DELAY_SECONDS` (5, Migri's and DVV's published
+  delay) apart per site, or the site's Crawl-delay if longer. The user agent comes from
+  `INGEST_USER_AGENT`; whoever runs the ingester should add contact details. A redirect
+  to another host is an error, because the new host's terms have not been reviewed.
+- **Consequences:** chat answers can cite only these two organisations until the list
+  grows. Every added site needs the same review, recorded in `sources.yaml` and here.
+  InfoFinland's licence obliges the UI (Phase 7) to show citations with the source,
+  a link, the licence, and that the text is an excerpt. Kela's and InfoFinland's terms
+  expect copies to be kept current, so `fetched_at` is stored and is updated on every
+  successful run.
+
+### ADR-024: HTML is cleaned with a per-site content selector
+
+- **Context:** a page's guidance text sits among navigation, breadcrumbs, side menus,
+  feedback boxes and banners, and both reviewed sites put some of these inside `<main>`.
+- **Decision:** each organisation in `sources.yaml` names the CSS selector of its content
+  element (`main` for both sites) and the selectors of its own boilerplate (InfoFinland's
+  hidden duplicate title; vero.fi's hidden "attention section" labels, the EU feedback
+  box, banners and "Are you looking for these?" link lists). Navigation, scripts, forms
+  and media are always removed. BeautifulSoup walks what remains in document order: a
+  heading opens a section, every block element starts a paragraph, a table row becomes
+  one "cell | cell" paragraph.
+- **Why not a generic extractor** (readability, trafilatura): their heuristics decide
+  what counts as content, differently from page to page and version to version. Two
+  sites need two short selector lists, which are visible, testable and easy to defend.
+- **Fails loudly:** if the selector matches nothing, or leaves no text, the page fails
+  with an error and its stored version is kept. A redesign shows up as a failed run,
+  not as empty or wrong chunks.
+- **Consequences:** a new site needs its selectors worked out by looking at its HTML.
+  Text placed outside the content element is lost. A `<div>` that mixes loose text and
+  block children keeps both, but the loose text becomes separate paragraphs.
+
+### ADR-025: Chunks follow headings; sizes are in characters, checked in tokens
+
+- **Decision:** a chunk never crosses a heading. A section up to `CHUNK_TARGET_CHARS`
+  (1200) is one chunk; a longer one is split between sentences, and each chunk after the
+  first starts with up to `CHUNK_OVERLAP_CHARS` (200) of the previous chunk's last whole
+  sentences. A sentence ends at `.`, `!` or `?` followed by whitespace and a capital
+  letter or digit, which keeps dates (15.3.2027) and abbreviations ("esim. alla")
+  together. Every chunk stores its heading path, starting with the page title.
+- **Why characters:** chunking then does not depend on the embedding model's tokenizer.
+  The real limit is the model's: multilingual-e5-base reads at most 512 tokens and
+  silently ignores the rest. The ingester therefore counts every embedded passage's
+  tokens and reports how many are over the limit.
+- **Measured** on the 34 pages in `sources.yaml` and 3 more vero.fi pages seen during the
+  review, with the e5 tokenizer and the passage exactly as embedded (prefix + heading
+  path + text):
+
+  | Target / overlap (chars) | Chunks | Median tokens | 95th percentile | Max | Over 512 |
+  | ------------------------ | ------ | ------------- | --------------- | --- | -------- |
+  | 800 / 150 | 425 | 139 | 206 | 247 | 0 |
+  | **1200 / 200** | 353 | 133 | 292 | 371 | 0 |
+  | 1500 / 200 | 320 | 128 | 351 | 454 | 0 |
+
+  Most sections are short, so the median hardly moves. 1200 leaves a 141-token margin to
+  the limit, which 1500 would mostly use up. The median is 4.2 characters per token, but
+  it drops to 2.0 in passages full of digits (phone numbers, tables of dates), so a much
+  larger target could overflow on exactly those pages.
+- **Consequences:** many chunks are short (a single sentence under a small heading).
+  They are kept: merging sections would mix topics. Whether short chunks hurt retrieval
+  is measured in Phase 8.
+
+### ADR-026: Two tables, a content hash, and an untyped vector column without an index
+
+- **Schema** (`db/migrations/0002_create_knowledge_base.sql`): `knowledge_pages` holds
+  what belongs to a page (URL, organisation, language, topics, title, content hash,
+  embedding model, `fetched_at`); `knowledge_chunks` holds each chunk's heading path,
+  text, embedding, text-search config and a generated `tsvector`. A page's chunks are
+  replaced together, in one transaction.
+- **Idempotent re-ingestion:** the content hash is SHA-256 over the cleaned text and
+  metadata plus the chunk settings, embedding model and prefixes. If it is unchanged,
+  nothing is re-embedded and only `fetched_at` moves. It is taken over the cleaned text,
+  not the HTML, because the HTML changes on every request. Pages removed from
+  `sources.yaml` are deleted. A page that fails keeps its previous version, and the run
+  exits with status 1.
+- **Embeddings:** computed locally with sentence-transformers (`EMBEDDING_MODEL`, built
+  and measured with `intfloat/multilingual-e5-base`, MIT licence, 768 dimensions), so no
+  text leaves the backend to be embedded; this matters in Phase 5, when user questions are
+  embedded too. The e5 prefixes (`query: `, `passage: `) are required by the model card
+  and are configurable for models without them. A chunk is embedded with its heading
+  path in front, because "You can apply for it in MyTax" means nothing without "Tax card".
+  Vectors are normalised; search uses cosine distance. `trust_remote_code` is off.
+- **No fixed vector dimension, no approximate index:** the column is `vector` without a
+  length, so changing `EMBEDDING_MODEL` needs no migration, and every search filters on
+  the page's `embedding_model`, so vectors from different models are never compared.
+  pgvector cannot build an HNSW or IVFFlat index on a column without a fixed length.
+  With a few hundred chunks (353 measured) an exact scan takes milliseconds and returns
+  the true nearest neighbours. An index becomes worth adding (with a fixed dimension)
+  somewhere in the tens of thousands of chunks.
+- **Same language works far better than across languages.** A smoke test with the real
+  model on 36 passages (the Finnish and English vero.fi back-tax payment pages, plus
+  housing-allowance and residence-permit pages) put the right section first for
+  "Milloin jäännösvero pitää maksaa?" (Finnish page) and for "When is the due date of my
+  back tax?" (English page, "Due dates during 2026"). For the English question, the first
+  passage of the *Finnish* back-tax page came only 16th. So the pages most letters are
+  about are ingested in both languages, and the chat (Phase 5) cannot count on finding
+  a Finnish-only page from an English question. Phase 8 measures this properly
+  (recall@5 per language).
+- **Consequences:** the model (about 1 GB) is downloaded from Hugging Face on first use
+  and cached (`model-cache` volume in Docker), and loading it takes seconds. Telemetry
+  from Hugging Face's library is switched off. The model revision is not pinned, so a
+  new upload of the same model ID would change vectors without changing the hash.
+
+### ADR-027: Keyword search per chunk language, fused with vector search by RRF
+
+- **Keyword search:** each chunk stores its page's Postgres text-search config
+  (`finnish` or `english`). A question is parsed with each chunk's own config
+  (`websearch_to_tsquery(c.ts_config, ...)`), so one query matches Finnish chunks by
+  Finnish stems and English chunks by English stems, whatever language it is in.
+  Finnish needs this: "jäännösveroa", "jäännösveron" and "jäännösvero" share one stem.
+  The heading path is weighted A and the text B in `ts_rank_cd`.
+- **OR, not AND:** the question's words are joined with `or`. `websearch_to_tsquery`'s
+  default AND would only match chunks containing every word of a natural question, and
+  usually none does. Only word characters are kept, so quotes and minus signs cannot
+  change the query's meaning.
+- **Fusion:** Reciprocal Rank Fusion, score = Σ 1 / (60 + rank), over the top 20 of each
+  search. Cosine similarity and `ts_rank_cd` are on unrelated scales, so they cannot be
+  added; RRF uses only ranks. k = 60 is the value from the paper that introduced it
+  (Cormack, Clarke and Büttcher, SIGIR 2009). It has nothing else to tune, which keeps
+  it explainable.
+- **Not in Phase 4:** the relevance gate that makes the chat refuse when nothing relevant
+  is found. RRF scores are not relevance scores, so the gate will be built on the vector
+  similarity, which every fused result carries, and calibrated against questions in
+  Phase 5.
+- **Consequences:** e5 similarities cluster between about 0.7 and 1.0 (model card FAQ), so
+  absolute similarities mean little; only their order does, until Phase 5 calibrates a
+  threshold.
+
+### ADR-028: SQL is tested against Postgres, opt-in, in a throwaway schema
+
+- **Context:** full-text search with Finnish stemming, generated columns and pgvector
+  cannot be faked; until Phase 3, tests never needed a database.
+- **Decision:** tests that need Postgres use the `knowledge_db` fixture. It is skipped
+  unless `KIRJE_TEST_DATABASE_URL` is set; when set, each test gets a new schema with all
+  migrations applied, and the schema is dropped afterwards. The compose database can
+  therefore be used without touching its data.
+- **Consequences:** `make test` alone skips these tests (pytest lists them as skipped).
+  They must be run with the variable set before a phase is committed; the README shows
+  how.
+

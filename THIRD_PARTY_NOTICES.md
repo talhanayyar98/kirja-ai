@@ -24,6 +24,39 @@ dependency lists in `backend/pyproject.toml` and `frontend/package.json`.
 
 The spaCy library itself is MIT-licensed.
 
+## InfoFinland texts (knowledge base)
+
+- **What they are used for here:** `make ingest` stores excerpts of the InfoFinland
+  pages listed in `backend/app/knowledge/sources.yaml` in the knowledge base, which the
+  chat (Phase 5) cites.
+- **Source:** InfoFinland, https://infofinland.fi
+- **Licence:** Creative Commons Attribution 4.0 International (CC BY 4.0),
+  https://creativecommons.org/licenses/by/4.0/ (InfoFinland's statement:
+  https://infofinland.fi/en/open-data). The licence covers texts only; no images are
+  ingested.
+- **Changes:** the texts are split into excerpts (chunks) by heading, with whitespace
+  normalised and navigation removed. They are not otherwise edited.
+
+Texts from vero.fi are ingested too. The Finnish Tax Administration states that its
+guidance is not protected by copyright and may be reused freely
+(https://www.vero.fi/tietoa-verohallinnosta/yhteystiedot-ja-asiointi/asioi-verkossa/vero.fi-sisaltokuvaus-ja-sisaltojen-hyodyntaminen);
+Kirje is not endorsed by the Tax Administration.
+
+## Embedding model `intfloat/multilingual-e5-base`
+
+- **What it does here:** turns knowledge-base passages and questions into vectors for
+  semantic search (`backend/app/knowledge/embedder.py`). Downloaded from Hugging Face on
+  first use; not redistributed in this repository or the Docker image.
+- **Authors:** Liang Wang, Nan Yang, Xiaolong Huang, Linjun Yang, Rangan Majumder and
+  Furu Wei, "Multilingual E5 Text Embeddings: A Technical Report", arXiv:2402.05672 (2024)
+- **Source:** https://huggingface.co/intfloat/multilingual-e5-base
+- **Licence:** MIT (as stated in the model card)
+- **Changes:** none.
+
+sentence-transformers (Apache 2.0), PyTorch (BSD-style; its wheel bundles components under
+their own licences, listed in its package metadata) and Beautiful Soup (MIT) are used as
+libraries.
+
 ## Bitstream Vera Sans (fixture rendering only)
 
 `backend/eval/fixtures/generate_letters.py` renders the fictional test letters with
