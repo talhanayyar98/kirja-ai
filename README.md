@@ -11,9 +11,9 @@ the letter and public agency guidance, with citations.
 > deadlines, amounts, reference numbers and required actions from the redacted text.
 > Every item is then checked against the letter: its quote must be found in the text, and
 > dates and amounts are read from the letter itself. Items that cannot be confirmed are
-> listed as uncertainties, not facts. A separate command builds a knowledge base from 34
-> public InfoFinland and vero.fi guidance pages (Finnish and English) and searches it by
-> meaning, by keyword, and both combined. There is no chat or upload page yet. The build
+> listed as uncertainties, not facts. A separate command builds a knowledge base from 84
+> public guidance pages of InfoFinland, Vero, Kela, Migri and Traficom (Finnish and
+> English) and searches it by meaning, by keyword, and both combined. There is no chat or upload page yet. The build
 > plan is in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below claims more than
 > what runs.
 
@@ -80,12 +80,17 @@ CC BY-SA 4.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The chat (Phase 5) will answer from public guidance pages. They are listed, with the
 review of each site's robots.txt and terms of use, in
 [backend/app/knowledge/sources.yaml](backend/app/knowledge/sources.yaml): 22 InfoFinland
-pages (CC BY 4.0) and 12 vero.fi pages (free reuse). Kela, Migri and Traficom were
-reviewed and left out; ADR-023 says why.
+pages (CC BY 4.0), 12 vero.fi pages (free reuse), 24 kela.fi pages (free use with
+attribution), 12 migri.fi pages and 14 traficom.fi pages.
+
+**Migri and Traficom have not given permission yet.** Migri's terms reserve all rights
+and Traficom publishes no terms for its text. They are included so the app can be built
+and tested on the letters it is for, and permission is being asked. Until it is granted,
+use the knowledge base for local development only; ADR-023 has the details.
 
 ```sh
 docker compose up db        # the database must be running
-make ingest                 # fetch, clean, chunk, embed and store (34 pages, 5 s apart per site)
+make ingest                 # fetch, clean, chunk, embed and store (84 pages, 5 s apart per site)
 cd backend && uv run python -m app.retrieval.debug "Milloin jäännösvero pitää maksaa?"
 ```
 

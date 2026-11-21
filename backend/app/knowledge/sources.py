@@ -29,7 +29,9 @@ class Organisation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str = Field(min_length=1)
-    terms_url: str
+    # None when the site publishes no terms for its text (Traficom); the licence field
+    # then says so, rather than pointing at a page that is not a terms page.
+    terms_url: str | None
     # Recorded so the licence and its attribution terms travel with the source list.
     licence: str = Field(min_length=1)
     # CSS selector of the element that holds the page's main text. Required per site

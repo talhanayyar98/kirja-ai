@@ -1,20 +1,21 @@
 # Curated public guidance pages for the knowledge base, read by app/knowledge/sources.py.
 #
-# Every site below had its robots.txt and terms of use reviewed on 2026-11-21 before any
-# page was added. Only sites whose terms allow reuse are listed. Each URL was opened and its
-# title checked; the URL is the final one after redirects, because the fetcher refuses
-# redirects to another host.
+# Every site below had its robots.txt and terms of use reviewed before any page was added
+# (2026-11-21; see docs/ARCHITECTURE.md, ADR-023). Each URL was opened and its title
+# checked; the URL is the final one after redirects, because the fetcher refuses
+# redirects to another host. English URLs were taken from the sites' sitemaps or links,
+# and the Finnish URL of each page from its hreflang alternate.
 #
-# Reviewed and NOT included (see docs/ARCHITECTURE.md, ADR-023):
-#   - kela.fi: terms allow reuse with attribution, if the copy is kept up to date, but the
-#     server answers automated HTTP clients with an empty redirect instead of the page.
-#     Getting around that would not be polite fetching, so Kela is left out unless Kela
-#     agrees to it.
-#   - migri.fi: "the Finnish Immigration Service ... has the rights to the material";
-#     use requires contacting their Press and Communications Services.
-#   - traficom.fi: no terms for the website's text could be found (only a CC BY 4.0
-#     licence for its geodata).
-# Kela, Migri and Traficom topics are covered here through InfoFinland's CC BY pages.
+# Reuse status, per site:
+#   - infofinland.fi, vero.fi, kela.fi: their terms allow reuse (conditions below).
+#   - migri.fi: all rights reserved. traficom.fi: no terms published for its text.
+#     Both are included on the project owner's decision (2026-11-21) so that letters
+#     from these agencies can be answered; permission will be asked from each. Until it
+#     is granted, the knowledge base is for local development only, and a site that
+#     refuses is removed from this list (the next run then deletes its pages).
+#
+# remove_selectors are applied in the order listed, so a selector that depends on
+# another element (h2:has(+ ul.toc)) must come before the one that removes it.
 
 organisations:
   infofinland:
@@ -28,6 +29,10 @@ organisations:
     remove_selectors:
       # A hidden duplicate of the page title ("InfoFinland - Tax card") for screen readers.
       - .if-screenreader-only
+      # The Finnish name of the topic, shown above the title of English pages
+      # ("Verokortti" above "Tax card"). On its own it became a chunk with no guidance
+      # in it, which came up for unrelated questions.
+      - "span[lang]:has(+ h1)"
 
   vero:
     name: Verohallinto (Finnish Tax Administration)
@@ -47,6 +52,55 @@ organisations:
       # updated" line: navigation, not guidance.
       - .current-topic-block
       - .page-modified
+      # The step numbers of step-by-step instructions; each became a chunk "1".
+      - .progress-path-block__order-number
+
+  kela:
+    name: Kela (Social Insurance Institution of Finland)
+    terms_url: https://www.kela.fi/about-this-website
+    # "The content at kela.fi may be used freely with proper attribution and with the
+    # understanding that the user undertakes to keep the content sourced from kela.fi up
+    # to date." fetched_at is stored and refreshed on every run for that reason.
+    licence: Free use with attribution, kept up to date (kela.fi terms of use)
+    content_selector: main
+    remove_selectors:
+      # The "On this page" table of contents.
+      - .full-mobile-basic-link-list
+      # The "On the Housing allowance pages" menu of other pages.
+      - .kelafi-navigation-portlet
+      # Button labels ("Read more", "Go to the calculator").
+      - a.kds-btn
+      - .kds-sr-only
+
+  migri:
+    name: Maahanmuuttovirasto (Finnish Immigration Service)
+    terms_url: https://migri.fi/en/about-this-site
+    # Use of the material goes through Migri's Press and Communications Services.
+    licence: All rights reserved (migri.fi terms of use); permission not yet granted
+    # Migri's pages have no <main>; the content column is marked with role="main".
+    content_selector: '[role="main"]'
+    remove_selectors:
+      # "Are you looking for these?" link boxes. Migri names these content items
+      # "Etsitkö ..." in both languages, and the name is in this attribute.
+      - '.journal-content-article[data-analytics-asset-title*="etsitkö" i]'
+
+  traficom:
+    name: Traficom (Finnish Transport and Communications Agency)
+    # No terms of use for the website's text were found (only a CC BY 4.0 licence for
+    # Traficom's open geodata, which is not used here).
+    terms_url: null
+    licence: No terms published for the website's text; permission not yet granted
+    content_selector: main
+    remove_selectors:
+      # The "On this page" table of contents: its heading first, then the list (see the
+      # note on ordering at the top of this file).
+      - "h2:has(+ ul.toc)"
+      - ul.toc
+      # Step numbers ("1") and hidden step labels ("Step 1") of step-by-step instructions.
+      - .step-number
+      - .sr-only
+      # The "Page was last updated" line.
+      - "div.body-s:has(time)"
 
 pages:
   # --- Taxes (Vero letters: tax decisions, back taxes, payment reminders) ---
@@ -192,3 +246,209 @@ pages:
     organisation: infofinland
     language: en
     topics: [housing, tenancy]
+
+  # --- Kela (benefit decisions, overpayments, reporting changes) ---
+  - url: https://www.kela.fi/decision
+    organisation: kela
+    language: en
+    topics: [kela, decision]
+  - url: https://www.kela.fi/paatos
+    organisation: kela
+    language: fi
+    topics: [kela, decision]
+  - url: https://www.kela.fi/appeal-procedure
+    organisation: kela
+    language: en
+    topics: [kela, appeal]
+  - url: https://www.kela.fi/paatoksesta-valittaminen
+    organisation: kela
+    language: fi
+    topics: [kela, appeal]
+  - url: https://www.kela.fi/if-a-benefit-has-been-overpaid
+    organisation: kela
+    language: en
+    topics: [kela, overpayment]
+  - url: https://www.kela.fi/jos-etuutta-on-maksettu-liikaa
+    organisation: kela
+    language: fi
+    topics: [kela, overpayment]
+  - url: https://www.kela.fi/recovery-of-overpayments
+    organisation: kela
+    language: en
+    topics: [kela, overpayment, recovery]
+  - url: https://www.kela.fi/perinta
+    organisation: kela
+    language: fi
+    topics: [kela, overpayment, recovery]
+  - url: https://www.kela.fi/how-to-report-changes
+    organisation: kela
+    language: en
+    topics: [kela, report-changes]
+  - url: https://www.kela.fi/nain-ilmoitat-muutoksista
+    organisation: kela
+    language: fi
+    topics: [kela, report-changes]
+  - url: https://www.kela.fi/report-changes-income
+    organisation: kela
+    language: en
+    topics: [kela, report-changes, income]
+  - url: https://www.kela.fi/ilmoita-muutoksista-tulojen-muutokset
+    organisation: kela
+    language: fi
+    topics: [kela, report-changes, income]
+  - url: https://www.kela.fi/general-housing-allowance
+    organisation: kela
+    language: en
+    topics: [kela, housing-allowance]
+  - url: https://www.kela.fi/yleinen-asumistuki
+    organisation: kela
+    language: fi
+    topics: [kela, housing-allowance]
+  - url: https://www.kela.fi/labour-market-subsidy
+    organisation: kela
+    language: en
+    topics: [kela, unemployment]
+  - url: https://www.kela.fi/tyomarkkinatuki
+    organisation: kela
+    language: fi
+    topics: [kela, unemployment]
+  - url: https://www.kela.fi/basic-unemployment-allowance
+    organisation: kela
+    language: en
+    topics: [kela, unemployment]
+  - url: https://www.kela.fi/peruspaivaraha
+    organisation: kela
+    language: fi
+    topics: [kela, unemployment]
+  - url: https://www.kela.fi/sickness-allowance
+    organisation: kela
+    language: en
+    topics: [kela, sickness]
+  - url: https://www.kela.fi/sairauspaivaraha
+    organisation: kela
+    language: fi
+    topics: [kela, sickness]
+  - url: https://www.kela.fi/child-benefit
+    organisation: kela
+    language: en
+    topics: [kela, child-benefit]
+  - url: https://www.kela.fi/lapsilisa
+    organisation: kela
+    language: fi
+    topics: [kela, child-benefit]
+  - url: https://www.kela.fi/payment-dates
+    organisation: kela
+    language: en
+    topics: [kela, payment]
+  - url: https://www.kela.fi/maksupaivat
+    organisation: kela
+    language: fi
+    topics: [kela, payment]
+
+  # --- Migri (requests for more information, decisions, permits) ---
+  - url: https://migri.fi/en/answering-a-request-for-additional-information
+    organisation: migri
+    language: en
+    topics: [migri, residence-permit, additional-information]
+  - url: https://migri.fi/taydennyspyyntoon-vastaaminen
+    organisation: migri
+    language: fi
+    topics: [migri, residence-permit, additional-information]
+  - url: https://migri.fi/en/informing-of-the-decision
+    organisation: migri
+    language: en
+    topics: [migri, decision]
+  - url: https://migri.fi/tieto-paatoksesta
+    organisation: migri
+    language: fi
+    topics: [migri, decision]
+  - url: https://migri.fi/en/appealing-a-decision
+    organisation: migri
+    language: en
+    topics: [migri, appeal]
+  - url: https://migri.fi/muutoksenhaku
+    organisation: migri
+    language: fi
+    topics: [migri, appeal]
+  - url: https://migri.fi/en/cancellation-of-a-permit
+    organisation: migri
+    language: en
+    topics: [migri, residence-permit, withdrawal]
+  - url: https://migri.fi/luvan-peruuttaminen
+    organisation: migri
+    language: fi
+    topics: [migri, residence-permit, withdrawal]
+  - url: https://migri.fi/en/extended-permit
+    organisation: migri
+    language: en
+    topics: [migri, residence-permit, extended-permit]
+  - url: https://migri.fi/jatkolupa
+    organisation: migri
+    language: fi
+    topics: [migri, residence-permit, extended-permit]
+  - url: https://migri.fi/en/income-requirement
+    organisation: migri
+    language: en
+    topics: [migri, residence-permit, income-requirement]
+  - url: https://migri.fi/toimeentulo
+    organisation: migri
+    language: fi
+    topics: [migri, residence-permit, income-requirement]
+
+  # --- Traficom (vehicle tax bills, reassessments, appeals) ---
+  - url: https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/vehicle-tax
+    organisation: traficom
+    language: en
+    topics: [traficom, vehicle-tax]
+  - url: https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/ajoneuvovero
+    organisation: traficom
+    language: fi
+    topics: [traficom, vehicle-tax]
+  - url: https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/check-and-pay-vehicle-tax
+    organisation: traficom
+    language: en
+    topics: [traficom, vehicle-tax, payment]
+  - url: https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/tarkista-ja-maksa-ajoneuvovero
+    organisation: traficom
+    language: fi
+    topics: [traficom, vehicle-tax, payment]
+  - url: https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/vehicle-tax-amount
+    organisation: traficom
+    language: en
+    topics: [traficom, vehicle-tax]
+  - url: https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/ajoneuvoveron-maara
+    organisation: traficom
+    language: fi
+    topics: [traficom, vehicle-tax]
+  - url: https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/vehicle-tax-appeals
+    organisation: traficom
+    language: en
+    topics: [traficom, vehicle-tax, appeal]
+  - url: https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/ajoneuvoveron-muutoksenhaku
+    organisation: traficom
+    language: fi
+    topics: [traficom, vehicle-tax, appeal]
+  - url: https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/vehicle-tax-bill-delivery-methods
+    organisation: traficom
+    language: en
+    topics: [traficom, vehicle-tax]
+  - url: https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/ajoneuvoverolipun-toimitustavat
+    organisation: traficom
+    language: fi
+    topics: [traficom, vehicle-tax]
+  - url: https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/change-vehicle-tax-instalments
+    organisation: traficom
+    language: en
+    topics: [traficom, vehicle-tax, payment]
+  - url: https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/muuta-ajoneuvoveron-maksueraa
+    organisation: traficom
+    language: fi
+    topics: [traficom, vehicle-tax, payment]
+  - url: https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/vehicle-tax-based-reassessment-and-additional-tax-incidents-improper-vehicle-use
+    organisation: traficom
+    language: en
+    topics: [traficom, vehicle-tax, reassessment]
+  - url: https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/ajoneuvoveron-jalki-ja-lisavero-vaarinkaytostilanteissa
+    organisation: traficom
+    language: fi
+    topics: [traficom, vehicle-tax, reassessment]

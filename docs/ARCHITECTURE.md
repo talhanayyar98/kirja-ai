@@ -394,7 +394,7 @@ Each entry is short on purpose: the context, the decision, and what it costs.
 - **Consequences:** the SDK's request-level debug output is unavailable. What is logged
   per call: model, request ID, stop reason, input and output tokens, latency.
 
-### ADR-023: Only sites whose terms allow reuse, fetched politely
+### ADR-023: Reviewed sites only, fetched politely; two included before permission
 
 - **Context:** the spec asks for a curated list of public guidance pages, and for each
   site's robots.txt and terms of use to be checked before anything is ingested.
@@ -404,12 +404,21 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   | ---- | ---------- | -------------------------------- | -------- |
   | infofinland.fi | allows everything | [CC BY 4.0](https://infofinland.fi/en/open-data) for all texts, not images; credit InfoFinland.fi with a link, name the licence, say if changed | **Included** (22 pages, en + fi) |
   | vero.fi | no rules | [Not protected by copyright, free reuse](https://www.vero.fi/tietoa-verohallinnosta/yhteystiedot-ja-asiointi/asioi-verkossa/vero.fi-sisaltokuvaus-ja-sisaltojen-hyodyntaminen); crawling and indexing by machines, "AI bots" included, explicitly allowed; name and logo must not suggest endorsement | **Included** (12 pages, en + fi) |
-  | kela.fi | allows guidance pages | [Free use with attribution](https://www.kela.fi/web/en/about-this-website), if the copy is kept up to date | **Left out**: the server answers non-browser HTTP clients with a redirect to an empty location. Getting around that would not be polite fetching |
-  | migri.fi | allows guidance pages, `Crawl-delay: 5` | [All rights reserved](https://migri.fi/en/about-this-site); use of the material goes through their communications services | **Left out** unless Migri gives permission |
-  | traficom.fi | allows everything | No terms for the website's text found (only CC BY 4.0 for geodata) | **Left out** until the terms are clear |
+  | kela.fi | allows guidance pages | [Free use with attribution](https://www.kela.fi/about-this-website), if the copy is kept up to date | **Included** (24 pages, en + fi) |
+  | migri.fi | allows guidance pages, `Crawl-delay: 5` | [All rights reserved](https://migri.fi/en/about-this-site); use of the material goes through their communications services | **Included before permission** (12 pages, en + fi) |
+  | traficom.fi | allows everything | No terms for the website's text found (only CC BY 4.0 for geodata) | **Included before permission** (14 pages, en + fi) |
 
-  Kela, Migri and Traficom topics (benefits, residence permits, registration) are covered
-  through InfoFinland's CC BY pages, which are written for the same audience.
+- **Kela:** first left out because, in the first review, its server answered the
+  ingester's HTTP client with a redirect to an empty location. Rechecked on 2026-11-21:
+  the same client with the same honest user agent gets every page with status 200, so
+  nothing has to be worked around. If the block comes back, those pages fail loudly and
+  keep their stored version; the fetcher never changes its user agent to get through.
+- **Migri and Traficom:** their terms do not grant reuse (Migri) or say nothing
+  (Traficom). Talha decided on 2026-11-21 to include them anyway, because letters from
+  these agencies are a large part of what the app is for, and to ask both for
+  permission. Until permission is granted, the knowledge base is for local development
+  and demos only, not a public deployment (Phase 9 must check this). If either refuses,
+  its pages are removed from `sources.yaml`, and the next run deletes them.
 - **Fetching rules** (`knowledge/fetcher.py`): robots.txt is read before a site's first
   page and obeyed, including our own user agent's rules. A missing robots.txt allows
   everything; a server error means "fetch nothing", as RFC 9309 requires; 401/403 also
@@ -418,33 +427,47 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   delay) apart per site, or the site's Crawl-delay if longer. The user agent comes from
   `INGEST_USER_AGENT`; whoever runs the ingester should add contact details. A redirect
   to another host is an error, because the new host's terms have not been reviewed.
-- **Consequences:** chat answers can cite only these two organisations until the list
-  grows. Every added site needs the same review, recorded in `sources.yaml` and here.
-  InfoFinland's licence obliges the UI (Phase 7) to show citations with the source,
-  a link, the licence, and that the text is an excerpt. Kela's and InfoFinland's terms
+- **Consequences:** every added site needs the same review, recorded in `sources.yaml`
+  and here. InfoFinland's licence obliges the UI (Phase 7) to show citations with the
+  source, a link, the licence, and that the text is an excerpt; each source's licence
+  string is carried into the chat's citations for that. Kela's and InfoFinland's terms
   expect copies to be kept current, so `fetched_at` is stored and is updated on every
   successful run.
 
 ### ADR-024: HTML is cleaned with a per-site content selector
 
 - **Context:** a page's guidance text sits among navigation, breadcrumbs, side menus,
-  feedback boxes and banners, and both reviewed sites put some of these inside `<main>`.
+  feedback boxes and banners, and every reviewed site puts some of these inside its
+  content element.
 - **Decision:** each organisation in `sources.yaml` names the CSS selector of its content
-  element (`main` for both sites) and the selectors of its own boilerplate (InfoFinland's
-  hidden duplicate title; vero.fi's hidden "attention section" labels, the EU feedback
-  box, banners and "Are you looking for these?" link lists). Navigation, scripts, forms
-  and media are always removed. BeautifulSoup walks what remains in document order: a
-  heading opens a section, every block element starts a paragraph, a table row becomes
-  one "cell | cell" paragraph.
+  element (`main`, or `[role="main"]` for Migri, whose pages have no `<main>`) and the
+  selectors of its own boilerplate: hidden screen-reader labels, tables of contents,
+  "Are you looking for these?" link boxes, step numbers, "Page last updated" lines, EU
+  feedback boxes and banners. Navigation, scripts, forms and media are always removed.
+  BeautifulSoup walks what remains in document order: a heading opens a section, every
+  block element starts a paragraph, a table row becomes one "cell | cell" paragraph.
+- **How the selectors were found:** by running the cleaner on sample pages of each site
+  and listing very short paragraphs and headings such as "On this page", then searching
+  the stored chunks of all pages, in both languages, for the same. Two found this way
+  after the first ingest: InfoFinland's English pages showed the topic's Finnish name
+  above the title, which became a chunk of one word ("Verokortti") that came up for
+  unrelated questions, and vero.fi's step numbers became chunks reading "1".
+- **Order matters:** selectors are removed in the order listed, so a selector that
+  refers to another element (Traficom's `h2:has(+ ul.toc)`, the heading of its table of
+  contents) must come before the selector that removes that element.
 - **Why not a generic extractor** (readability, trafilatura): their heuristics decide
-  what counts as content, differently from page to page and version to version. Two
-  sites need two short selector lists, which are visible, testable and easy to defend.
+  what counts as content, differently from page to page and version to version. A few
+  short selector lists per site are visible, testable and easy to defend.
 - **Fails loudly:** if the selector matches nothing, or leaves no text, the page fails
   with an error and its stored version is kept. A redesign shows up as a failed run,
   not as empty or wrong chunks.
 - **Consequences:** a new site needs its selectors worked out by looking at its HTML.
   Text placed outside the content element is lost. A `<div>` that mixes loose text and
-  block children keeps both, but the loose text becomes separate paragraphs.
+  block children keeps both, but the loose text becomes separate paragraphs. Some link
+  lists remain on purpose ("Read more" sections, Traficom's "Use our services and read
+  more"): they name real services, and removing them would need selectors that match
+  their heading text. Traficom's vehicle tax tables are not in the page text (only their
+  titles are), so questions about exact tax amounts cannot be answered from it.
 
 ### ADR-025: Chunks follow headings; sizes are in characters, checked in tokens
 
@@ -468,7 +491,9 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   | **1200 / 200** | 353 | 133 | 292 | 371 | 0 |
   | 1500 / 200 | 320 | 128 | 351 | 454 | 0 |
 
-  Most sections are short, so the median hardly moves. 1200 leaves a 141-token margin to
+  Most sections are short, so the median hardly moves. After Kela, Migri and Traficom
+  were added (84 pages, 1138 chunks), the longest passage is 401 tokens and none is over
+  512, as reported by the ingester. 1200 leaves a 141-token margin to
   the limit, which 1500 would mostly use up. The median is 4.2 characters per token, but
   it drops to 2.0 in passages full of digits (phone numbers, tables of dates), so a much
   larger target could overflow on exactly those pages.
@@ -500,7 +525,8 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   length, so changing `EMBEDDING_MODEL` needs no migration, and every search filters on
   the page's `embedding_model`, so vectors from different models are never compared.
   pgvector cannot build an HNSW or IVFFlat index on a column without a fixed length.
-  With a few hundred chunks (353 measured) an exact scan takes milliseconds and returns
+  With about a thousand chunks (1138 after Phase 4) an exact scan takes about 11 ms
+  (EXPLAIN ANALYZE, top 20) and returns
   the true nearest neighbours. An index becomes worth adding (with a fixed dimension)
   somewhere in the tens of thousands of chunks.
 - **Same language works far better than across languages.** A smoke test with the real

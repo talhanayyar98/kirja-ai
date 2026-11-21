@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 from pydantic import ValidationError
 
 from app.knowledge.sources import TEXT_SEARCH_CONFIGS, load_sources
@@ -26,17 +27,34 @@ def write_sources(tmp_path: Path, pages: str) -> Path:
 def test_bundled_source_list_is_valid() -> None:
     sources = load_sources()
 
-    assert 20 <= len(sources.pages) <= 40
+    # A curated list, not a crawl: a much longer list should be a deliberate decision.
+    assert 20 <= len(sources.pages) <= 100
     assert {page.language for page in sources.pages} <= set(TEXT_SEARCH_CONFIGS)
 
 
 def test_bundled_source_list_only_uses_reviewed_sites() -> None:
-    # Kela, Migri and Traficom were reviewed and left out (see sources.yaml); adding one
-    # must be a deliberate change to this test too.
+    # Every site here had its robots.txt and terms reviewed (ADR-023); adding one must be
+    # a deliberate change to this test too.
     sources = load_sources()
 
     hosts = {page.url.split("/")[2] for page in sources.pages}
-    assert hosts == {"infofinland.fi", "www.vero.fi"}
+    assert hosts == {
+        "infofinland.fi",
+        "www.vero.fi",
+        "www.kela.fi",
+        "migri.fi",
+        "www.traficom.fi",
+    }
+
+
+def test_bundled_selectors_are_valid_css() -> None:
+    # An invalid selector would only fail when the ingester reaches that site's pages.
+    sources = load_sources()
+    empty_page = BeautifulSoup("<html><body></body></html>", "html.parser")
+
+    for organisation in sources.organisations.values():
+        for selector in (organisation.content_selector, *organisation.remove_selectors):
+            empty_page.select(selector)  # raises on a syntax error
 
 
 def test_valid_file_is_loaded(tmp_path: Path) -> None:
