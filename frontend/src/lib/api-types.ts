@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Analyze Letter
-         * @description Extract the text of an uploaded letter (PDF, PNG or JPEG) and redact personal data.
+         * @description Read an uploaded letter (PDF, PNG or JPEG), redact personal data, and analyse it.
          */
         post: operations["analyzeLetter"];
         delete?: never;
@@ -48,6 +48,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Amount
+         * @description A sum of money the letter states.
+         */
+        Amount: {
+            /** Value */
+            value: string;
+            /**
+             * Currency
+             * @description ISO 4217 currency code.
+             * @default EUR
+             */
+            currency: string;
+            /** Description */
+            description: string;
+            source: components["schemas"]["SourceQuote"];
+        };
         /**
          * AnalyzeLetterResponse
          * @description The response of POST /letters/analyze.
@@ -82,6 +99,8 @@ export interface components {
             redaction_counts: {
                 [key: string]: number;
             };
+            /** @description The structured analysis. Null when no text was found, because there is nothing to analyse (see the no_text_found warning). */
+            analysis: components["schemas"]["LetterAnalysis"] | null;
         };
         /** Body_analyzeLetter */
         Body_analyzeLetter: {
@@ -90,6 +109,28 @@ export interface components {
              * @description A photo or PDF of the letter.
              */
             file: string;
+            /**
+             * Output Language
+             * @description Language of the explanation, as an ISO 639-1 code.
+             * @default en
+             * @enum {string}
+             */
+            output_language: "en" | "fi" | "sv" | "uk" | "ru" | "et" | "ar";
+        };
+        /**
+         * Deadline
+         * @description A date by which the recipient must do or pay something.
+         */
+        Deadline: {
+            /**
+             * Date
+             * Format: date
+             * @description Read from the letter text by the backend, not taken from the LLM.
+             */
+            date: string;
+            /** Description */
+            description: string;
+            source: components["schemas"]["SourceQuote"];
         };
         /**
          * HealthResponse
@@ -106,6 +147,43 @@ export interface components {
              * @enum {string}
              */
             db: "ok" | "error";
+        };
+        /**
+         * LetterAnalysis
+         * @description What the letter says, in structured form. Every item has a verified source quote.
+         */
+        LetterAnalysis: {
+            /**
+             * Sender
+             * @description The sending organisation, if the letter names it.
+             */
+            sender: string | null;
+            /**
+             * Letter Type
+             * @description For example "payment reminder".
+             */
+            letter_type: string | null;
+            /**
+             * Summary
+             * @description A plain-language explanation in the output language.
+             */
+            summary: string;
+            /** Deadlines */
+            deadlines: components["schemas"]["Deadline"][];
+            /** Amounts */
+            amounts: components["schemas"]["Amount"][];
+            /**
+             * Reference Numbers
+             * @description Payment references (viitenumero) and case numbers, as written.
+             */
+            reference_numbers: components["schemas"]["SourceQuote"][];
+            /** Required Actions */
+            required_actions: components["schemas"]["RequiredAction"][];
+            /**
+             * Uncertainties
+             * @description What could not be determined. Includes every item the LLM extracted that could not be confirmed in the letter text.
+             */
+            uncertainties: string[];
         };
         /**
          * PageText
@@ -157,6 +235,37 @@ export interface components {
             type: "HETU" | "IBAN" | "EMAIL" | "PHONE" | "ADDRESS" | "NAME";
             /** Original */
             original: string;
+        };
+        /**
+         * RequiredAction
+         * @description Something the recipient has to do.
+         */
+        RequiredAction: {
+            /** Action */
+            action: string;
+            /**
+             * Deadline Ref
+             * @description Index into LetterAnalysis.deadlines, or null if the action has none.
+             */
+            deadline_ref: number | null;
+            source: components["schemas"]["SourceQuote"];
+        };
+        /**
+         * SourceQuote
+         * @description The place in the letter that an extracted item comes from.
+         */
+        SourceQuote: {
+            /**
+             * Text
+             * @description The snippet of the redacted letter text that states the item, taken from the letter itself (not from the LLM's copy of it), with runs of whitespace collapsed to single spaces.
+             */
+            text: string;
+            /**
+             * Verified
+             * @description True when the backend found this snippet in the letter text.
+             * @default false
+             */
+            verified: boolean;
         };
     };
     responses: never;
@@ -225,6 +334,13 @@ export interface operations {
             };
             /** @description The file could not be read, has too many pages, or OCR timed out. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The AI service failed or returned an unusable analysis. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

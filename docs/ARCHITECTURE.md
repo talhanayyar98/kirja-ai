@@ -8,8 +8,20 @@ flowchart LR
     api -- "plain SQL (psycopg)" --> db[("PostgreSQL 18 + pgvector 0.8.7")]
 ```
 
-The processing pipeline (intake → OCR → redact → extract → ground-check, and retrieve →
-answer → cite) is added phase by phase; see [PROJECT_SPEC.md](PROJECT_SPEC.md).
+### Analysing a letter (POST /letters/analyze)
+
+```mermaid
+flowchart TD
+    upload["Upload: PDF, PNG or JPEG"] --> intake["Intake<br/>PDF text layer, or local Tesseract OCR"]
+    intake --> redact["Redaction<br/>personal data → [HETU_1], [NAME_1], ..."]
+    redact -- "redacted text only" --> extract["Extraction<br/>LLM, structured output (LetterExtraction)"]
+    extract --> ground["Grounding<br/>each quote found in the letter;<br/>dates and amounts read from the letter"]
+    ground --> response["Response: redacted text, mapping,<br/>LetterAnalysis (verified items + uncertainties)"]
+    redact -. "mapping: browser only" .-> response
+```
+
+`app/pipeline.py` is the only code that orders these steps. The chat (retrieve → answer →
+cite) is added in later phases; see [PROJECT_SPEC.md](PROJECT_SPEC.md).
 
 ## Decisions
 
@@ -223,3 +235,137 @@ Each entry is short on purpose: the context, the decision, and what it costs.
 - **Consequences:** addresses written inline in a sentence are not detected. A sender's
   PO box address ("PL 325 / 00052 VERO") is redacted too, which is harmless because the
   browser restores it.
+
+### ADR-018: One provider interface; structured outputs plus Pydantic, with one retry
+
+- **Context:** the extraction must come back as data the code can check, and the spec
+  asks for a provider interface, a model ID from the environment, and one retry with the
+  error message when validation fails.
+- **Decision:** `LlmProvider.complete_structured(prompt, schema)` returns a validated
+  Pydantic model. The Anthropic implementation sends the schema in the Messages API's
+  `output_config.format` (structured outputs), prepared with the SDK's public
+  `anthropic.transform_schema`. Validation and the retry live in the base class, so they
+  are the same for any provider: if Pydantic rejects the answer, the model gets its own
+  answer back plus the error locations and messages (never the values), and one more
+  attempt. A second failure is a 502, not a guess. `LLM_MODEL` and `ANTHROPIC_API_KEY`
+  are required settings with no default.
+- **Why not `messages.parse()`:** it validates inside the SDK and raises without
+  returning the answer (checked in anthropic 2.12.0, `lib/_parse/_response.py`), and the
+  retry needs the answer to show it back to the model.
+- **Why the retry still matters with structured outputs:** the provider enforces the JSON
+  schema, but the SDK moves rules a schema cannot express to the API (number ranges,
+  patterns) into the field descriptions. Pydantic enforces them: `currency` must match
+  `^[A-Z]{3}$`, `deadline_index` must be at least 0, and a model validator checks that
+  every `deadline_index` points at an existing deadline, which links two fields.
+- **Separate schemas:** the LLM fills `LetterExtraction` (`schemas/extraction.py`), which
+  has no `verified` field. The browser gets `LetterAnalysis` (`schemas/letter.py`), built
+  by grounding. The LLM schema is not in the OpenAPI document.
+- **Consequences:** the configured model must support structured outputs. The request
+  sends no `thinking` or `effort` settings, so it does not depend on what a particular
+  model accepts; each model's defaults apply. Errors map to 502 with a message the user
+  can read; the log line has the status code and request ID.
+
+### ADR-019: Grounding: the quote locates, the letter supplies the values
+
+- **Context:** the spec requires every `source_quote` to be found in the redacted letter,
+  with a small fuzzy tolerance (rapidfuzz) and a documented threshold.
+- **Decision:** a quote is looked up after collapsing whitespace. An exact match is tried
+  first; otherwise rapidfuzz's `partial_ratio` finds the most similar passage, accepted at
+  `GROUNDING_MIN_SIMILARITY` (default 90 of 100). The passage is widened to whole words.
+  What the user sees as the quote is that passage of the letter, not the model's copy.
+- **The danger fuzzy matching creates:** a quote with one changed digit is still very
+  similar. "Maksa summa viimeistään 16.3.2027." scores about 97 against the letter's
+  "...15.3.2027.". So no value is ever taken from the model's quote. Dates and amounts are
+  read from the letter's passage (ADR-020), and reference numbers are shown as the letter
+  writes them.
+- **How 90 was chosen** (`uv run python -m eval.measure_grounding_threshold`): the worst
+  case for a true quote is a model that silently corrects every OCR error it copies. This
+  was simulated by scoring each line (3+ words) of a fixture letter's exact text against
+  the OCR text of the same letter. False quotes were simulated with lines from the other
+  letters.
+
+  | Text the quote is searched in | Lines | Exact | At or above 90 | Lowest |
+  | ----------------------------- | ----- | ----- | -------------- | ------ |
+  | Clean scan (PNG) | 31 | 31 | 31 | 100 |
+  | Phone photo, tilted | 31 | 31 | 31 | 100 |
+  | Scanned PDF | 31 | 29 | 30 | 65.4 (a redaction difference, not OCR; see PRIVACY.md) |
+  | Deliberately degraded photo | 31 | 3 | 17 | 37.5 |
+  | **False quotes** (other letters' lines, 335 comparisons) | | 0 | 0 | highest 70.6 |
+
+  On clean scans and photos OCR reproduced every line exactly, so the tolerance only
+  matters on degraded text. There, scores spread evenly from 37 to 97 with no natural
+  gap. 90 sits 19 points above the highest false quote and accepts a one-word correction
+  in a sentence ("viimeistaan" → "viimeistään" in a 34-character line scores 94.1). A
+  lower threshold would accept more quotes from badly damaged text, exactly where the
+  letter's own values are least trustworthy.
+- **Consequences / limits:** "verified" means "found in the text we extracted", not
+  "correct". If OCR misreads a digit, the misread value is what grounding confirms: on the
+  degraded photo, OCR read the reference number "4321 8765 2" as "4221 8765 2". The
+  `low_ocr_confidence` warning is the guard for that, and the UI must show it next to the
+  analysis. The measurement uses four synthetic letters, so the numbers are indicative
+  only; Phase 8 re-checks them on a larger set.
+
+### ADR-020: Dates, amounts and reference numbers are read from the letter
+
+- **Deadlines:** `finnish_dates.py` finds every valid d.m.yyyy date in the passage (one
+  space after a dot allowed, impossible dates such as 31.2. rejected) and marks dates
+  within three words before or one word after a deadline word (viimeistään, eräpäivä,
+  mennessä, määräpäivä, ennen, senast, by, before, due, ...). The deadline's date is the
+  model's date if the passage contains it; otherwise the passage's only date, or its only
+  date next to a deadline word; otherwise the deadline is unverified. When the letter's
+  date replaces the model's, the mismatch is logged as a difference in days. The dates
+  themselves are not logged, because a misread "deadline" could be a date of birth,
+  which the redactor does not hide.
+- **Amounts:** the model's number must be written in its passage (`finnish_numbers.py`
+  reads "1 234,50", "1234.50" and no-break-space groupings, skipping dates and
+  placeholders). The value returned is the letter's, as a `Decimal`; it is sent to the
+  browser as a string, so it is never rounded. The model's value is a JSON number in the
+  schema only, so that it cannot answer "412,50 €".
+- **Reference numbers:** shown as the letter writes them, extended over adjacent digit
+  groups. If the model drops the last group of "1234 5678 9012 3", the shortened number is
+  still an exact match, and without the extension the user would be shown a reference
+  that is one digit short.
+- **Not supported** (these end up under "couldn't confirm", the safe direction): month
+  names ("15. maaliskuuta 2027"), two-digit years, dates without a year, relative
+  deadlines ("within 14 days"; the prompt asks the model to list these as uncertainties
+  instead of calculating a date).
+
+### ADR-021: The analysis sits next to the intake results in the response
+
+- **Context:** the spec's `LetterAnalysis` also lists `ocr_confidence` and
+  `redaction_counts`.
+- **Decision:** `AnalyzeLetterResponse` keeps `ocr_confidence`, `redaction_counts`,
+  `warnings`, `redacted_text` and the mapping at the top level (as in Phase 2) and adds
+  `analysis: LetterAnalysis | null`. `LetterAnalysis` holds only what extraction and
+  grounding produce.
+- **Why deviate from the spec:** those two values come from intake and redaction, not
+  from the LLM, and exist even when there is nothing to analyse; one copy avoids two
+  sources of truth. `ocr_confidence` must also be nullable (a text-layer PDF has no OCR
+  confidence), which the spec's `float` cannot express.
+- **`analysis` is null when no text was found:** the LLM is not called (no cost, nothing
+  to analyse), and the `no_text_found` warning tells the user why.
+- **Unverified items** become entries in `uncertainties`, as the spec says, after the
+  model's own entries. They are written in English by the backend, whatever the output
+  language; a structured "couldn't confirm" list would let the UI translate them. Revisit
+  in Phase 7. Every `SourceQuote` in a response therefore has `verified: true`; the field
+  states that guarantee in the contract.
+- **Output language:** a form field `output_language` (ISO 639-1: en, fi, sv, uk, ru,
+  et, ar; default en). The model is given the language's name in the user message, so the
+  system prompt is identical on every request.
+
+### ADR-022: The SDK's own logging and tracing are kept away from letter text
+
+- **Context:** at DEBUG level, the Anthropic SDK logs every request's options, including
+  the message bodies (checked in anthropic 2.12.0, `_base_client.py`). With
+  `LOG_LEVEL=DEBUG` the root logger would pass the letter text into the logs. The SDK can
+  also record OpenTelemetry spans, and the environment variable
+  `ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE=content` adds request content to them.
+- **Decision:** `configure_logging` never lets the `anthropic` logger go below INFO, which
+  also overrides the SDK's `ANTHROPIC_LOG` variable. The client is built with
+  `open_telemetry=False`; this app does not use OpenTelemetry.
+- **Verified:** a test sends a marked letter through the real SDK (with a fake HTTP
+  transport) at DEBUG and asserts the marker is not in the log output. A second test
+  lowers the SDK logger to DEBUG by hand and asserts the marker *does* appear, which shows
+  the first test would catch a regression.
+- **Consequences:** the SDK's request-level debug output is unavailable. What is logged
+  per call: model, request ID, stop reason, input and output tokens, latency.

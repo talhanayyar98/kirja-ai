@@ -8,7 +8,7 @@ through a request. Settings are added here phase by phase, only when code uses t
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
@@ -52,6 +52,27 @@ class Settings(BaseSettings):
 
     # Upper bound for one Tesseract run, so a pathological image cannot hold a worker.
     ocr_timeout_seconds: int = Field(default=60, gt=0)
+
+    # --- Structured extraction (Phase 3) ---
+
+    # Required, with no default: the model ID is chosen by whoever runs the app and is
+    # never written into the code, and analysis cannot work without a key. SecretStr
+    # keeps the key out of reprs, tracebacks and validation errors.
+    anthropic_api_key: SecretStr
+    llm_model: str
+
+    # Upper bound for one LLM response, including any reasoning the model does before it
+    # answers. The extraction itself is far shorter; a response that hits the cap is
+    # treated as an error rather than parsed half-finished.
+    llm_max_output_tokens: int = Field(default=16000, gt=0)
+
+    # Per attempt. The SDK retries failed requests twice by default, so a request can
+    # wait up to three times this long before the user sees an error.
+    llm_timeout_seconds: float = Field(default=120.0, gt=0)
+
+    # Lowest rapidfuzz similarity (0-100) at which a quote from the LLM counts as found
+    # in the letter when it is not found exactly. See ADR-019 for how 90 was chosen.
+    grounding_min_similarity: float = Field(default=90.0, ge=0, le=100)
 
     @field_validator("cors_origins", mode="before")
     @classmethod

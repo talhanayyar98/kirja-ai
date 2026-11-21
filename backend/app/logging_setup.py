@@ -21,6 +21,12 @@ _STANDARD_RECORD_ATTRIBUTES = frozenset(vars(logging.makeLogRecord({}))) | {
 
 _UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
+# The Anthropic SDK logs every request's full options, including the message bodies (the
+# letter text), at DEBUG level (checked in anthropic 2.12.0, _base_client.py). Its logger
+# is therefore never allowed below INFO, whatever LOG_LEVEL says.
+_SDK_LOGGER = "anthropic"
+_SDK_MINIMUM_LEVEL = logging.INFO
+
 
 class JsonFormatter(logging.Formatter):
     """Render each log record as a single JSON object on one line."""
@@ -63,3 +69,8 @@ def configure_logging(level: str) -> None:
         uvicorn_logger = logging.getLogger(logger_name)
         uvicorn_logger.handlers = []
         uvicorn_logger.propagate = True
+
+    # Set explicitly (not left to inherit the root level), which also overrides the
+    # SDK's own ANTHROPIC_LOG environment variable: this runs after the SDK is imported.
+    requested_level = logging.getLevelNamesMapping()[level]
+    logging.getLogger(_SDK_LOGGER).setLevel(max(requested_level, _SDK_MINIMUM_LEVEL))

@@ -8,6 +8,13 @@ FAKE_DATABASE_PASSWORD = "fake-test-password-not-real"  # noqa: S105 (deliberate
 UNREACHABLE_DATABASE_URL = f"postgresql://kirje:{FAKE_DATABASE_PASSWORD}@127.0.0.1:1/kirje"
 ALLOWED_ORIGIN = "http://localhost:3000"
 
+# Deliberately fake, and without the real key prefix so secret scanners don't flag it.
+FAKE_ANTHROPIC_API_KEY = "fake-anthropic-api-key-for-tests"
+FAKE_LLM_MODEL = "fake-model-for-tests"
+# Nothing listens here. If a test ever reached the real SDK, the call would fail at once
+# instead of going to the real API.
+UNREACHABLE_ANTHROPIC_BASE_URL = "http://127.0.0.1:1"
+
 # Fictional letters rendered by eval/fixtures/generate_letters.py.
 FIXTURE_LETTERS_DIR = Path(__file__).parents[1] / "eval" / "fixtures" / "letters"
 

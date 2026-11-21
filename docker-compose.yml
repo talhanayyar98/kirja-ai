@@ -35,6 +35,10 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS in .env}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Letter analysis cannot work without these, so compose refuses to start without
+      # them. The model ID is a deployment choice and is never written into the code.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY in .env}
+      LLM_MODEL: ${LLM_MODEL:?set LLM_MODEL in .env}
     ports:
       - "127.0.0.1:8000:8000"
     tmpfs:

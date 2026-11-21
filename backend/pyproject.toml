@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Kirje backend: explains official Finnish letters with grounded, cited answers."
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "anthropic==2.12.0",
     "fastapi==0.165.0",
     "fi-core-news-lg",
     "numpy==2.5.5",
@@ -13,6 +14,7 @@ dependencies = [
     "pypdfium2==5.15.2",
     "pytesseract==0.3.13",
     "python-multipart==0.0.34",
+    "rapidfuzz==3.14.6",
     "spacy==3.8.18",
     "uvicorn==0.54.0",
 ]

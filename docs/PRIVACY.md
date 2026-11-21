@@ -3,11 +3,12 @@
 What data goes where, what is redacted, and what is stored. This file is updated in
 every phase that changes the data flow.
 
-## Current state (Phase 2)
+## Current state (Phase 3)
 
-The backend accepts an uploaded letter, extracts its text, and replaces personal data
-with placeholders. Nothing is sent to an LLM yet (Phase 3), and nothing from the letter
-is stored.
+The backend accepts an uploaded letter, extracts its text locally, replaces personal data
+with placeholders, and sends **only the redacted text** to an LLM (Anthropic's Messages
+API) to extract deadlines, amounts and actions. Nothing from the letter is stored by the
+backend.
 
 ### Data flow
 
@@ -17,8 +18,10 @@ is stored.
 | Decoded page images | Backend memory | Until the response is sent |
 | Page image handed to Tesseract | A temporary file `/tmp/tess_*`, deleted by pytesseract in a `finally` block | The duration of one OCR run |
 | Extracted text, before redaction | Backend memory only; never returned, logged or sent anywhere | Until the response is sent |
-| Redacted text | The HTTP response to the user's browser. From Phase 3 also the LLM provider | Not kept by the backend |
-| Placeholder mapping (placeholder to original value) | The HTTP response to the user's browser only, so it can show the real values | Not kept by the backend; never logged |
+| Redacted text | The HTTP response to the user's browser, and the LLM provider (Anthropic), inside the extraction request | Not kept by the backend. Anthropic: see "The LLM provider" below |
+| The LLM's answer (summary, quotes, descriptions) | Backend memory, then the HTTP response to the user's browser (after grounding) | Not kept by the backend; never logged |
+| Placeholder mapping (placeholder to original value) | The HTTP response to the user's browser only, so it can show the real values. Never sent to the LLM | Not kept by the backend; never logged |
+| Per-call LLM metadata: model, request ID, stop reason, token counts, latency; validation error *locations* (such as `amounts.0.currency`); the number of days a deadline date was corrected by | Backend logs | Same as backend logs |
 | Backend logs | Docker's log storage on the host | Until the container's logs are removed |
 | Client IP address and request path, in uvicorn's access log lines | Same as above | Same as above |
 | Database migration records (`schema_migrations`) | The Postgres volume `kirje_db-data` | Until the volume is deleted |
@@ -28,6 +31,40 @@ is stored.
 In Docker, `/tmp` in the backend container is an in-memory tmpfs, so the temporary files
 above never reach a disk and do not survive a container restart. When the backend is
 run directly on a developer machine, `/tmp` is that machine's normal disk.
+
+### The LLM provider
+
+The extraction request contains the extraction instructions, the output language and the
+redacted letter text; nothing else about the user or the request. It is sent to
+Anthropic's Messages API with the key from `ANTHROPIC_API_KEY`.
+
+- **Retention:** "For Anthropic API users, we automatically delete inputs and outputs on
+  our backend within 30 days of receipt or generation". The exceptions are: services
+  with longer retention under the customer's control (such as the Files API, which Kirje
+  does not use), a separate agreement (for example zero data retention), retention to
+  enforce the Usage Policy (flagged content: inputs and outputs up to 2 years), and
+  legal requirements. Source: Anthropic Privacy Center, [How long do you store my
+  organization's data?](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)
+  (page dated July 1, 2026; read 2026-11-21).
+- **Training:** "we will not use your inputs or outputs from our commercial products"
+  for training, unless feedback is reported or the customer opts in. Source: [Is my data
+  used for model training?](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training)
+  (page dated August 18, 2026; read 2026-11-21).
+- **Region:** the request goes to Anthropic's default API endpoint. Choosing an EU region
+  is a Phase 9 deployment question.
+
+These policies can change; check the linked pages before relying on them.
+
+### What the backend does to keep letter text out of its own logs
+
+- The letter's text, the LLM's answer and the mapping are never logged. Validation
+  errors are logged by field location and error type only; a corrected deadline date is
+  logged as a difference in days, not as dates.
+- The Anthropic SDK logs whole requests, including the letter, at DEBUG level. Its
+  logger is pinned at INFO whatever `LOG_LEVEL` says, and its OpenTelemetry tracing is
+  switched off (ADR-022). A test proves the letter does not reach the logs at DEBUG.
+- Tests upload the fictional Migri letter, which has every kind of personal data, and
+  assert that none of it is in what the (fake) LLM receives.
 
 ### What is redacted
 
@@ -96,11 +133,24 @@ so the percentages are rough.
 
 ### Known gaps
 
+Since Phase 3, every gap below means the value is **sent to the LLM provider**, not only
+shown in the redacted text.
+
 - **Names the model misses** stay in the text (see above).
 - **OCR damage defeats the checksums.** A HETU or IBAN misread by OCR (one wrong
   character) fails its checksum and is not redacted. The checksum is what keeps case
   numbers and reference numbers from being redacted by mistake; the trade-off is
-  deliberate. Low-confidence pages are flagged with a warning.
+  deliberate. Low-confidence pages are flagged with a warning. Measured example: on the
+  deliberately degraded photo of the housing company letter, OCR read the IBAN as
+  "FI4Y …", which is not redacted.
+- **OCR damage defeats the email pattern too.** Found while measuring the grounding
+  threshold (Phase 3): on the *scanned PDF* of the fictional housing company letter, a
+  clean 300 DPI scan with no low-confidence warning, Tesseract read the "@" of
+  `riikka.laaksonen@example.com` as "a" (`riikka.laaksonenaexample.com`). The email
+  detector does not match it, so the address, which contains a person's name, is not
+  redacted. The PNG and phone-photo versions of the same letter are read correctly and
+  redacted. Not fixed yet: the fix is a privacy trade-off (a looser pattern hides more
+  look-alike text, such as web addresses) and needs a decision.
 - **Addresses written inline** in a sentence, or without a postal-code line, are not
   detected.
 - **Other identifiers** are not detected: passport numbers, vehicle registration plates,
@@ -111,5 +161,5 @@ so the percentages are rough.
 
 ## Planned (later phases)
 
-- **Phase 3:** only redacted text is sent to the LLM provider; this file will link the
-  provider's published data-retention policy.
+- **Phase 5:** chat questions, chat history and knowledge-base passages are sent to the
+  LLM provider together with the redacted letter.
