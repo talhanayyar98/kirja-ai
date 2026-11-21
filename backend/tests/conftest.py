@@ -23,9 +23,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from psycopg import sql
 
-from app.api.letters import get_llm_provider
+from app.api.dependencies import get_llm_provider
 from app.config import get_settings
 from app.db.migrate import MIGRATIONS_DIR, apply_pending_migrations, discover_migrations
+from tests.chat_fakes import FakeSearch
 from tests.constants import (
     ALLOWED_ORIGIN,
     FAKE_ANTHROPIC_API_KEY,
@@ -75,9 +76,15 @@ def fake_llm() -> FakeLlmProvider:
 
 
 @pytest.fixture
-def app(test_environment: None, fake_llm: FakeLlmProvider) -> FastAPI:
+def fake_search() -> FakeSearch:
+    """The knowledge-base search of the test's app. Tests set its hits."""
+    return FakeSearch()
+
+
+@pytest.fixture
+def app(test_environment: None, fake_llm: FakeLlmProvider, fake_search: FakeSearch) -> FastAPI:
     """A freshly built app, so tests can override its dependencies."""
-    return build_app(fake_llm)
+    return build_app(fake_llm, fake_search)
 
 
 @pytest.fixture

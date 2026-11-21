@@ -7,9 +7,10 @@ one ranked high by only one, and there is nothing to tune except k. k = 60 is th
 from the paper that introduced RRF (Cormack, Clarke and Büttcher, SIGIR 2009), where it
 worked well across collections; it keeps the top few ranks from dominating.
 
-The relevance gate (when the knowledge base has nothing good enough, so the chat must
-refuse) is built in Phase 5, where it is calibrated against questions. Each result keeps
-its vector similarity so that gate can use it.
+The relevance gate (relevant_hits) decides which fused results the chat may use: only
+chunks whose cosine similarity to the question reaches a threshold calibrated on
+questions (ADR-030). RRF scores cannot be the gate, because they are ranks, not
+relevance: the best chunk for an unrelated question still gets the top RRF score.
 """
 
 from dataclasses import dataclass
@@ -79,3 +80,19 @@ def _ranks(hits: list[ChunkHit]) -> dict[int, int]:
 def _rrf_score(*ranks: int | None) -> float:
     """Sum of 1 / (k + rank) over the lists the chunk appears in."""
     return sum(1 / (RRF_K + rank) for rank in ranks if rank is not None)
+
+
+def relevant_hits(hits: list[HybridHit], min_similarity: float) -> list[HybridHit]:
+    """The hits whose vector similarity reaches `min_similarity`, still in fused order.
+
+    Filtering comes before any cut to the top few, so a strong match that only the vector
+    search found is not crowded out by weak chunks that share a common word with the
+    question. A chunk that only the keyword search found has no similarity, which means
+    it was not among the vector search's candidates, so it is left out: keyword matches
+    can move a relevant chunk up, but cannot make an unrelated chunk relevant.
+    """
+    return [
+        hit
+        for hit in hits
+        if hit.vector_similarity is not None and hit.vector_similarity >= min_similarity
+    ]

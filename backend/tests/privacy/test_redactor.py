@@ -107,6 +107,37 @@ def test_the_same_value_gets_the_same_placeholder_across_pages() -> None:
     assert document.redactions[0].original == "040 123 4567"
 
 
+def test_new_placeholders_are_numbered_after_those_already_in_the_text() -> None:
+    # The chat redacts the redacted letter again together with the question: the
+    # question's name must not become a second, different [NAME_1].
+    letter = "Hyvä [NAME_1], soita [PHONE_2]."
+    question = "Is Liisa Testinen allowed to call 040 123 4567?"
+
+    document = _detector_for(["Liisa Testinen"]).redact_pages([letter, question])
+
+    assert document.pages == [letter, "Is [NAME_2] allowed to call [PHONE_3]?"]
+    assert [redaction.placeholder for redaction in document.redactions] == ["[NAME_2]", "[PHONE_3]"]
+
+
+def test_existing_placeholders_are_never_redacted_again() -> None:
+    # A name detector that would tag the placeholder's text as a name.
+    document = _detector_for(["NAME_1"]).redact_pages(["Hyvä [NAME_1], tervetuloa."])
+
+    assert document.pages == ["Hyvä [NAME_1], tervetuloa."]
+    assert document.redactions == []
+
+
+def test_redacting_redacted_text_again_changes_nothing() -> None:
+    letter = load_gold_letter("migri_additional_information")
+    redactor = _detector_for(letter.pii.get("NAME", []))
+    [redacted] = redactor.redact_pages([letter.text]).pages
+
+    again = redactor.redact_pages([redacted])
+
+    assert again.pages == [redacted]
+    assert again.redactions == []
+
+
 def test_text_without_personal_data_is_unchanged() -> None:
     text = "Maksa 412,50 euroa viimeistään 15.3.2027 viitenumerolla 1234 5678 9012 3."
 

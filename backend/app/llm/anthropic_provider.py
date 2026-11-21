@@ -25,7 +25,8 @@ from app.llm.provider import LlmProvider, Turn
 
 logger = logging.getLogger(__name__)
 
-_UNAVAILABLE_MESSAGE = "The AI service could not analyse the letter right now. Try again later."
+# The provider serves both letter analysis and the chat, so its messages name neither.
+_UNAVAILABLE_MESSAGE = "The AI service is not available right now. Try again later."
 
 
 class AnthropicProvider(LlmProvider):
@@ -105,20 +106,20 @@ def _message_param(turn: Turn) -> MessageParam:
 def _answer_text(response: Message) -> str:
     """The JSON text of a finished answer, or an LlmError if the answer did not finish."""
     if response.stop_reason == "refusal":
-        raise LlmRefusedError("The AI service declined to analyse this letter.")
+        raise LlmRefusedError("The AI service declined to answer this request.")
     if response.stop_reason != "end_turn":
         # "max_tokens" or "model_context_window_exceeded": the JSON is cut off. No tools
         # or stop sequences are sent, so other stop reasons are not expected either.
         logger.error("LLM answer stopped early", extra={"stop_reason": response.stop_reason})
         raise InvalidLlmOutputError(
-            "The AI service stopped before finishing the analysis. Try again."
+            "The AI service stopped before finishing its answer. Try again."
         )
 
     # With structured outputs the JSON is in the text block(s); thinking blocks, which
     # some models return first, are skipped.
     text = "".join(block.text for block in response.content if block.type == "text")
     if not text.strip():
-        raise InvalidLlmOutputError("The AI service returned an empty analysis. Try again.")
+        raise InvalidLlmOutputError("The AI service returned an empty answer. Try again.")
     return text
 
 

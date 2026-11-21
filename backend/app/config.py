@@ -103,6 +103,27 @@ class Settings(BaseSettings):
     ingest_min_delay_seconds: float = Field(default=5.0, ge=0)
     ingest_timeout_seconds: float = Field(default=30.0, gt=0)
 
+    # --- Chat (Phase 5) ---
+
+    # Lowest cosine similarity between a question and a knowledge-base chunk for the chunk
+    # to be shown to the LLM. Calibrated for intfloat/multilingual-e5-base with
+    # eval/measure_relevance_threshold.py: every answerable calibration question scored
+    # 0.828 or more, every unrelated one 0.796 or less (ADR-030). Another embedding model
+    # has its own scale, so changing EMBEDDING_MODEL means measuring this again.
+    retrieval_min_similarity: float = Field(default=0.81, ge=-1, le=1)
+
+    # How many chunks each search (vector and keyword) returns before they are fused.
+    retrieval_candidates_per_search: int = Field(default=20, gt=0)
+
+    # Most knowledge-base chunks given to the LLM for one question. Five chunks of up to
+    # about 400 tokens keep the prompt small while covering a question that spans sections.
+    chat_max_guidance_chunks: int = Field(default=5, gt=0)
+
+    # Most earlier messages of the conversation sent along with a question. Older ones
+    # are dropped: follow-up questions refer to the last few turns, and every message
+    # sent costs tokens on every request.
+    chat_max_history_messages: int = Field(default=6, ge=0)
+
     @model_validator(mode="after")
     def overlap_is_smaller_than_chunk(self) -> Self:
         """Reject an overlap that would leave no room for new text in a chunk."""

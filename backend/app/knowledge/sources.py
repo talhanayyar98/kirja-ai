@@ -29,7 +29,9 @@ class Organisation(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str = Field(min_length=1)
-    terms_url: str
+    # None when the site publishes no terms for its text (Traficom); the licence field
+    # then says so, rather than pointing at a page that is not a terms page.
+    terms_url: str | None
     # Recorded so the licence and its attribution terms travel with the source list.
     licence: str = Field(min_length=1)
     # CSS selector of the element that holds the page's main text. Required per site
@@ -83,6 +85,16 @@ class SourceList(BaseModel):
     def organisation_of(self, page: SourcePage) -> Organisation:
         """The organisation entry a page refers to (validated to exist)."""
         return self.organisations[page.organisation]
+
+    def licences_by_name(self) -> dict[str, str]:
+        """Organisation name (as stored with each page) -> licence, for citations.
+
+        Looked up when a chunk is cited rather than stored with it, so a corrected
+        licence string shows up without re-ingesting anything.
+        """
+        return {
+            organisation.name: organisation.licence for organisation in self.organisations.values()
+        }
 
 
 def load_sources(path: Path = SOURCES_FILE) -> SourceList:

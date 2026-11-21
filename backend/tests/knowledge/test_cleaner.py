@@ -87,6 +87,22 @@ def test_hidden_duplicate_title_can_be_removed_before_the_title_is_read() -> Non
     assert page.title == "Tax card"
 
 
+def test_remove_selectors_are_applied_in_the_order_listed() -> None:
+    # Traficom's table of contents: a heading directly followed by the list. The heading's
+    # selector refers to the list, so it only matches while the list is still there.
+    html = page_html(
+        "Vehicle tax",
+        "<h2>On this page</h2><ul class='toc'><li>Paying</li></ul><p>Pay in My e-Services.</p>",
+    )
+
+    assert clean(html, remove=("h2:has(+ ul.toc)", "ul.toc")) == [
+        (("Vehicle tax",), ["Pay in My e-Services."])
+    ]
+    assert clean(html, remove=("ul.toc", "h2:has(+ ul.toc)")) == [
+        (("Vehicle tax", "On this page"), ["Pay in My e-Services."])
+    ]
+
+
 def test_text_outside_the_content_element_is_ignored() -> None:
     page = clean_html(page_html("Tax card", "<p>Inside.</p>"), "main", ())
 

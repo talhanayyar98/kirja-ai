@@ -11,8 +11,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import health, letters
+from app.api import chat, health, letters
 from app.api.body_size_limit import BodySizeLimitMiddleware
+from app.api.dependencies import get_embedder, get_redactor
 from app.config import get_settings
 from app.logging_setup import configure_logging
 
@@ -23,12 +24,15 @@ MULTIPART_OVERHEAD_BYTES = 64 * 1024
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Load the spaCy name model at startup.
+    """Load the spaCy name model and the embedding model at startup.
 
     A missing model then stops the server immediately with a clear error, instead of
-    failing the first upload, and the first user does not wait seconds for it to load.
+    failing the first upload or question, and the first user does not wait seconds for
+    it to load. A dependency that a test has overridden is called through its override,
+    so tests never load the real embedding model.
     """
-    letters.get_redactor()
+    for dependency in (get_redactor, get_embedder):
+        app.dependency_overrides.get(dependency, dependency)()
     yield
 
 
@@ -60,4 +64,5 @@ def create_app() -> FastAPI:
     )
     app.include_router(health.router)
     app.include_router(letters.router)
+    app.include_router(chat.router)
     return app
