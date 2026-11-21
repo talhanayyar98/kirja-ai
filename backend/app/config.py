@@ -124,6 +124,12 @@ class Settings(BaseSettings):
     # sent costs tokens on every request.
     chat_max_history_messages: int = Field(default=6, ge=0)
 
+    # --- Actions (Phase 6) ---
+
+    # How many days before a deadline the calendar file's reminder fires (at 09:00 on
+    # that day). 3 is the spec's default; 0 means on the day of the deadline itself.
+    ics_reminder_days_before: int = Field(default=3, ge=0, le=60)
+
     @model_validator(mode="after")
     def overlap_is_smaller_than_chunk(self) -> Self:
         """Reject an overlap that would leave no room for new text in a chunk."""

@@ -3,7 +3,7 @@
 What data goes where, what is redacted, and what is stored. This file is updated in
 every phase that changes the data flow.
 
-## Current state (Phase 5)
+## Current state (Phase 6)
 
 The backend accepts an uploaded letter, extracts its text locally, replaces personal data
 with placeholders, and sends **only the redacted text** to an LLM (Anthropic's Messages
@@ -15,6 +15,12 @@ the new question with every request; the backend stores none of it. Before anyth
 searched or sent, the question, the conversation and the letter text are redacted
 (again, for the letter), so a name or identity code the user types is replaced by a
 placeholder too (ADR-032). The question is embedded locally to search the knowledge base.
+
+Phase 6 adds two actions, both stateless like the chat. The calendar file
+(`POST /actions/ics`) is built in memory from the analysis the browser sends and returned
+as a download; nothing is sent anywhere. The reply draft (`POST /actions/reply-draft`)
+sends the **analysis**, redacted again, to the LLM provider; the letter's redacted text
+comes with the request only to number new placeholders and is not sent on.
 
 Phase 4 adds a knowledge base of public guidance pages. It holds no user data: it is
 built by a command-line tool from the pages listed in `sources.yaml`, and nothing a user
@@ -47,6 +53,14 @@ is never sent to an outside service to be embedded.
 | The chat's answer and its citations | The HTTP response only | Not kept by the backend; never logged |
 | Placeholders created for the question or conversation, with their original values | The HTTP response only, so the browser can show the real values | Not kept by the backend; never logged |
 | Per-question chat metadata: redaction counts, number of candidate and passed chunks, their similarities, refusal reason, number of LLM attempts, citation problems by source ID (such as "[7] is not one of the sources") | Backend logs | Same as backend logs |
+| Calendar request: the analysis | Backend memory; written into the .ics file returned in the HTTP response | Until the response is sent; never logged |
+| The .ics file | The HTTP response only (a download in the user's browser) | Not kept by the backend |
+| Per-calendar metadata: number of events, unverified deadlines skipped, reminder days | Backend logs | Same as backend logs |
+| Reply-draft request: redacted letter text and analysis, output language | Backend memory. Every text field of the analysis is redacted again; the letter text only takes part in that redaction call, to number new placeholders | Until the response is sent |
+| The redacted analysis (as JSON) and the output language | The LLM provider, inside the draft request (see below) | Not kept by the backend |
+| The draft (Finnish and translation) | The HTTP response only | Not kept by the backend; never logged |
+| Placeholders created for the analysis, with their original values (only if the analysis sent back contained personal data) | The HTTP response only | Not kept by the backend; never logged |
+| Per-draft metadata: redaction counts, kind (reply or checklist), number of LLM attempts, number of unknown numbers and placeholders found (not the numbers themselves) | Backend logs | Same as backend logs |
 | Embedding model update check | Every time the model is loaded (backend start, `make ingest`, the debug and eval commands), the Hugging Face library asks huggingface.co whether the model changed, even when it is cached; the "unauthenticated requests to the HF Hub" warning on each load shows the request. `HF_HUB_OFFLINE=1` stops it once the model is downloaded; it is not set by default | huggingface.co's own logs |
 
 In Docker, `/tmp` in the backend container is an in-memory tmpfs, so the temporary files
@@ -59,8 +73,11 @@ The extraction request contains the extraction instructions, the output language
 redacted letter text; nothing else about the user or the request. A chat request contains
 the answering instructions, the output language, the redacted letter as numbered lines,
 up to five public guidance passages, the last six messages of the conversation (redacted,
-without citation markers) and the redacted question. Both are sent to Anthropic's
-Messages API with the key from `ANTHROPIC_API_KEY`.
+without citation markers) and the redacted question. A reply-draft request contains
+the drafting instructions, the output language and the redacted analysis as JSON (the
+sender, summary, deadlines, amounts, reference numbers, actions, their quotes from the
+letter, and the uncertainties); not the rest of the letter. All three are sent to
+Anthropic's Messages API with the key from `ANTHROPIC_API_KEY`.
 
 - **Retention:** "For Anthropic API users, we automatically delete inputs and outputs on
   our backend within 30 days of receipt or generation". The exceptions are: services
@@ -89,9 +106,20 @@ These policies can change; check the linked pages before relying on them.
   switched off (ADR-022). A test proves the letter does not reach the logs at DEBUG.
 - Tests upload the fictional Migri letter, which has every kind of personal data, and
   assert that none of it is in what the (fake) LLM receives.
+- The actions log counts only. A test sends an analysis containing a fictional
+  identity code and email address (as if the browser had put the original values back)
+  and asserts that neither, nor the analysis or draft text, appears in the logs or in
+  what the (fake) LLM receives; another asserts the calendar's text is not logged.
 - The chat logs numbers and source IDs only. A test asks a question containing a
   fictional identity code and email address and asserts that neither, nor the question
   or the answer text, appears in the logs or in what the (fake) LLM receives.
+
+### Placeholders in the calendar file
+
+The .ics file holds the text the browser sends. With the analysis as returned, an action
+such as "pay to [IBAN_1]" appears in the calendar as written. If the Phase 7 frontend
+puts the original values back before asking for the file, they reach the backend's
+memory for that one request (never the LLM, never the logs) and the user's own calendar.
 
 ### What is redacted
 
@@ -191,4 +219,5 @@ shown in the redacted text.
 
 ## Planned (later phases)
 
-- **Phase 6:** the reply draft sends the redacted letter's analysis to the LLM provider.
+- **Phase 7:** the frontend decides whether the calendar file gets the original values
+  (see "Known gaps").
