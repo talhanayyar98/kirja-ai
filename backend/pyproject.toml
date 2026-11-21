@@ -5,8 +5,10 @@ description = "Kirje backend: explains official Finnish letters with grounded, c
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "anthropic==2.12.0",
+    "beautifulsoup4==4.15.0",
     "fastapi==0.165.0",
     "fi-core-news-lg",
+    "httpx==0.28.1",
     "numpy==2.5.5",
     "pillow==13.0.0",
     "psycopg[binary]==3.3.9",
@@ -14,8 +16,11 @@ dependencies = [
     "pypdfium2==5.15.2",
     "pytesseract==0.3.13",
     "python-multipart==0.0.34",
+    "pyyaml==6.0.4",
     "rapidfuzz==3.14.6",
+    "sentence-transformers==6.3.0",
     "spacy==3.8.18",
+    "torch==2.15.0",
     "uvicorn==0.54.0",
 ]
 
@@ -26,6 +31,7 @@ dev = [
     "pytest==9.2.0",
     "reportlab==5.1.0",
     "ruff==0.17.6",
+    "types-pyyaml==6.0.12.20261113",
     "types-reportlab==5.1.0.20261104",
 ]
 
@@ -74,3 +80,14 @@ addopts = ["--import-mode=importlib", "--strict-markers"]
 
 [tool.uv.sources]
 fi-core-news-lg = { url = "https://github.com/explosion/spacy-models/releases/download/fi_core_news_lg-3.8.0/fi_core_news_lg-3.8.0-py3-none-any.whl" }
+# On Linux (the Docker image), PyPI's torch wheel pulls in about 3 GB of NVIDIA CUDA
+# libraries that a CPU-only container never uses. PyTorch's CPU-only index has the same
+# release without them. macOS wheels on PyPI are CPU/Metal only, so they stay as they are.
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+# explicit: only packages pinned to this index above come from it; everything else
+# still comes from PyPI.
+explicit = true

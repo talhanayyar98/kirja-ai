@@ -34,8 +34,8 @@ gen-types: ## Regenerate frontend/src/lib/api-types.ts from the backend's OpenAP
 	cd $(BACKEND) && uv run python -m app.openapi_export openapi.json
 	cd $(FRONTEND) && npm run gen-types
 
-ingest: ## Fill the knowledge base (built in Phase 4)
-	cd $(BACKEND) && uv run python -m app.knowledge.ingest
+ingest: ## Fetch the pages in sources.yaml and fill the knowledge base (needs the db running)
+	cd $(BACKEND) && HF_HUB_DISABLE_TELEMETRY=1 uv run python -m app.knowledge.ingest
 
 eval: ## Run the evaluation harness (built in Phase 8)
 	cd $(BACKEND) && uv run python -m eval.run_eval

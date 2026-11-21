@@ -6,9 +6,9 @@ through a request. Settings are added here phase by phase, only when code uses t
 """
 
 from functools import lru_cache
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
@@ -73,6 +73,42 @@ class Settings(BaseSettings):
     # Lowest rapidfuzz similarity (0-100) at which a quote from the LLM counts as found
     # in the letter when it is not found exactly. See ADR-019 for how 90 was chosen.
     grounding_min_similarity: float = Field(default=90.0, ge=0, le=100)
+
+    # --- Knowledge base (Phase 4) ---
+
+    # Required, with no default, for the same reason as LLM_MODEL: the model is a
+    # deployment choice. It runs locally (sentence-transformers), so neither the guidance
+    # pages nor, later, the user's questions are sent anywhere to be embedded.
+    embedding_model: str
+
+    # Text put in front of every query and every passage before embedding. The e5 family
+    # was trained with these exact prefixes and retrieves worse without them (model card
+    # of intfloat/multilingual-e5-base). Models trained without prefixes, such as BGE-M3,
+    # need both set to an empty string.
+    embedding_query_prefix: str = "query: "
+    embedding_passage_prefix: str = "passage: "
+
+    # Chunk size, in characters, and how much of the end of one chunk is repeated at the
+    # start of the next when a section is too long for one chunk. See ADR-025.
+    chunk_target_chars: int = Field(default=1200, gt=0)
+    chunk_overlap_chars: int = Field(default=200, ge=0)
+
+    # Sent with every request the ingester makes, so site owners can see who is fetching.
+    # Whoever runs the ingester should add a way to contact them (a URL or an email).
+    ingest_user_agent: str = "KirjeKnowledgeIngest/0.1 (non-commercial study project)"
+
+    # The shortest gap between two requests to the same site. A longer Crawl-delay in the
+    # site's robots.txt wins. 5 seconds is Migri's and DVV's published crawl delay, the
+    # strictest among the reviewed sites, applied to all of them.
+    ingest_min_delay_seconds: float = Field(default=5.0, ge=0)
+    ingest_timeout_seconds: float = Field(default=30.0, gt=0)
+
+    @model_validator(mode="after")
+    def overlap_is_smaller_than_chunk(self) -> Self:
+        """Reject an overlap that would leave no room for new text in a chunk."""
+        if self.chunk_overlap_chars >= self.chunk_target_chars:
+            raise ValueError("CHUNK_OVERLAP_CHARS must be smaller than CHUNK_TARGET_CHARS")
+        return self
 
     @field_validator("cors_origins", mode="before")
     @classmethod
