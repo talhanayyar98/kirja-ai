@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat
+         * @description Answer a question from the letter and the knowledge base, with citations, or refuse.
+         */
+        post: operations["askAboutLetter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -118,6 +138,84 @@ export interface components {
             output_language: "en" | "fi" | "sv" | "uk" | "ru" | "et" | "ar";
         };
         /**
+         * ChatAnswer
+         * @description The response of POST /chat.
+         */
+        ChatAnswer: {
+            /**
+             * Answer
+             * @description The answer, with citation markers such as [L3] and [2]. When refused, a message written by the backend that says whom to ask instead.
+             */
+            answer: string;
+            /**
+             * Citations
+             * @description Every source the answer cites, in order of first citation.
+             */
+            citations: (components["schemas"]["LetterCitation"] | components["schemas"]["GuidanceCitation"])[];
+            /**
+             * Refused
+             * @description True when the sources did not support an answer, so none was given.
+             */
+            refused: boolean;
+            /** Refusal Reason */
+            refusal_reason: ("no_sources" | "not_in_sources" | "invalid_citations") | null;
+            /**
+             * Redactions
+             * @description Placeholders created for this request (for personal data in the question or the conversation), so the browser can show the real values. Like the letter's mapping, never stored or logged.
+             */
+            redactions: components["schemas"]["Redaction"][];
+        };
+        /**
+         * ChatLetter
+         * @description The letter the conversation is about, as POST /letters/analyze returned it.
+         */
+        ChatLetter: {
+            /**
+             * Redacted Text
+             * @description redacted_text from POST /letters/analyze, unchanged.
+             */
+            redacted_text: string;
+            /** @description analysis from POST /letters/analyze, unchanged. */
+            analysis: components["schemas"]["LetterAnalysis"] | null;
+        };
+        /**
+         * ChatMessage
+         * @description One earlier message of the conversation.
+         */
+        ChatMessage: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /**
+             * Text
+             * @description What the user asked, or the answer text exactly as returned (placeholders included, not replaced by the original values).
+             */
+            text: string;
+        };
+        /**
+         * ChatRequest
+         * @description The body of POST /chat.
+         */
+        ChatRequest: {
+            letter: components["schemas"]["ChatLetter"];
+            /**
+             * History
+             * @description The conversation so far, oldest first. Only the most recent messages are used (CHAT_MAX_HISTORY_MESSAGES).
+             */
+            history?: components["schemas"]["ChatMessage"][];
+            /** Question */
+            question: string;
+            /**
+             * Output Language
+             * @description Language of the answer, as an ISO 639-1 code.
+             * @default en
+             * @enum {string}
+             */
+            output_language: "en" | "fi" | "sv" | "uk" | "ru" | "et" | "ar";
+        };
+        /**
          * Deadline
          * @description A date by which the recipient must do or pay something.
          */
@@ -131,6 +229,58 @@ export interface components {
             /** Description */
             description: string;
             source: components["schemas"]["SourceQuote"];
+        };
+        /**
+         * GuidanceCitation
+         * @description A cited passage of a public guidance page from the knowledge base.
+         */
+        GuidanceCitation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source_type: "knowledge_base";
+            /**
+             * Id
+             * @description The marker used in the answer, without brackets.
+             * @example 2
+             */
+            id: string;
+            /** Url */
+            url: string;
+            /** Organisation */
+            organisation: string;
+            /**
+             * Title
+             * @description The page title.
+             */
+            title: string;
+            /**
+             * Heading Path
+             * @description Where the passage sits in the page, e.g. "Tax card > Applying".
+             */
+            heading_path: string;
+            /**
+             * Text
+             * @description The passage: an excerpt of the page, not the whole page.
+             */
+            text: string;
+            /**
+             * Licence
+             * @description The terms the page's text is used under, from sources.yaml. The UI must show it (InfoFinland's CC BY 4.0 requires attribution).
+             */
+            licence: string | null;
+            /**
+             * Fetched At
+             * Format: date-time
+             * @description When the page was last fetched.
+             */
+            fetched_at: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /**
          * HealthResponse
@@ -184,6 +334,33 @@ export interface components {
              * @description What could not be determined. Includes every item the LLM extracted that could not be confirmed in the letter text.
              */
             uncertainties: string[];
+        };
+        /**
+         * LetterCitation
+         * @description A cited line of the user's letter.
+         */
+        LetterCitation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source_type: "letter";
+            /**
+             * Id
+             * @description The marker used in the answer, without brackets.
+             * @example L3
+             */
+            id: string;
+            /**
+             * Line Number
+             * @description The cited line, counting only the non-empty lines of the letter's redacted_text, from 1.
+             */
+            line_number: number;
+            /**
+             * Text
+             * @description The cited line, as the LLM saw it (redacted).
+             */
+            text: string;
         };
         /**
          * PageText
@@ -267,6 +444,19 @@ export interface components {
              */
             verified: boolean;
         };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
     };
     responses: never;
     parameters: never;
@@ -341,6 +531,53 @@ export interface operations {
             };
             /** @description The AI service failed or returned an unusable analysis. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    askAboutLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The AI service failed or returned an unusable answer. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The knowledge base could not be searched. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

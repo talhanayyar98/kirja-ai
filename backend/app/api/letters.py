@@ -7,12 +7,12 @@ HTTP layer only: it reads the upload, calls the pipeline, and maps intake and LL
 to status codes.
 """
 
-from functools import lru_cache
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app import pipeline
+from app.api.dependencies import get_llm_provider, get_redactor
 from app.config import Settings, get_settings
 from app.intake.errors import (
     FileTooLargeError,
@@ -22,7 +22,6 @@ from app.intake.errors import (
     UnreadableFileError,
     UnsupportedFileTypeError,
 )
-from app.llm.anthropic_provider import AnthropicProvider
 from app.llm.errors import LlmError
 from app.llm.provider import LlmProvider
 from app.privacy.redactor import Redactor
@@ -44,24 +43,6 @@ _ERROR_RESPONSES: dict[int | str, dict[str, str]] = {
     422: {"description": "The file could not be read, has too many pages, or OCR timed out."},
     502: {"description": "The AI service failed or returned an unusable analysis."},
 }
-
-
-@lru_cache
-def get_redactor() -> Redactor:
-    """The process-wide redactor. Cached because loading the spaCy model takes seconds.
-
-    A dependency, so tests can swap in a redactor with a fake name detector.
-    """
-    return Redactor.with_spacy_names()
-
-
-@lru_cache
-def get_llm_provider() -> LlmProvider:
-    """The process-wide LLM provider. Cached so every request shares one HTTP client.
-
-    A dependency, so tests can swap in a fake provider and never call the real API.
-    """
-    return AnthropicProvider.from_settings(get_settings())
 
 
 # A plain `def`: OCR is CPU-bound and blocking, so FastAPI runs this in a worker thread

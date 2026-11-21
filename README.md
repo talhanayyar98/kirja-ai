@@ -6,16 +6,17 @@ of a letter and get a plain-language explanation, the deadlines, amounts and req
 actions (each linked to the sentence it came from), and a chat that answers only from
 the letter and public agency guidance, with citations.
 
-> **Status: Phase 4 (knowledge base ingestion).** The backend turns an uploaded PDF, PNG
+> **Status: Phase 5 (chat with citations).** The backend turns an uploaded PDF, PNG
 > or JPEG into text, replaces personal data with placeholders, and has an LLM extract the
 > deadlines, amounts, reference numbers and required actions from the redacted text.
 > Every item is then checked against the letter: its quote must be found in the text, and
 > dates and amounts are read from the letter itself. Items that cannot be confirmed are
-> listed as uncertainties, not facts. A separate command builds a knowledge base from 84
-> public guidance pages of InfoFinland, Vero, Kela, Migri and Traficom (Finnish and
-> English) and searches it by meaning, by keyword, and both combined. There is no chat or upload page yet. The build
-> plan is in [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below claims more than
-> what runs.
+> listed as uncertainties, not facts. A knowledge base of 84 public guidance pages of
+> InfoFinland, Vero, Kela, Migri and Traficom (Finnish and English) is searched by
+> meaning and by keyword, and `POST /chat` answers questions about the letter from the
+> letter and those pages, citing a letter line or a page after every claim, or refuses.
+> There is no upload or chat page yet. The build plan is in
+> [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below claims more than what runs.
 
 Not legal or financial advice. Always check with the agency.
 
@@ -77,7 +78,7 @@ CC BY-SA 4.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ### The knowledge base
 
-The chat (Phase 5) will answer from public guidance pages. They are listed, with the
+The chat answers from public guidance pages. They are listed, with the
 review of each site's robots.txt and terms of use, in
 [backend/app/knowledge/sources.yaml](backend/app/knowledge/sources.yaml): 22 InfoFinland
 pages (CC BY 4.0), 12 vero.fi pages (free reuse), 24 kela.fi pages (free use with
@@ -103,6 +104,32 @@ prints the top vector, keyword and hybrid results side by side. How cleaning, ch
 embedding and search work: ADR-023 to ADR-027 in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+### Asking about a letter
+
+`POST /chat` takes JSON: the `redacted_text` and `analysis` exactly as
+`/letters/analyze` returned them, the conversation so far and the question.
+
+```sh
+curl -H "Content-Type: application/json" http://localhost:8000/chat -d '{
+  "letter": {"redacted_text": "Verohallinto\nMaksa summa viimeistään 15.3.2027.", "analysis": null},
+  "history": [],
+  "question": "When do I have to pay?",
+  "output_language": "en"
+}'
+```
+
+The response has the `answer` with markers such as `[L2]` (line 2 of the letter, counting
+non-empty lines) and `[1]` (a guidance passage), the `citations` they point to (the
+letter line, or the page's URL, section, excerpt and licence), `refused` with a
+`refusal_reason`, and the placeholder mapping for any personal data in the question.
+The backend refuses, with its own message naming the letter's sender, when no source
+supports an answer: a guidance passage is only used if it is similar enough to the
+question (a threshold calibrated on questions), the model must say whether the sources
+answer, and every citation must point at a source it was given, or the answer is
+regenerated once and then refused. How and why: ADR-029 to ADR-032 in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The backend now loads the embedding model
+at startup, so it needs the knowledge base ingested and about 1 GB more memory.
+
 The files in `backend/eval/fixtures/letters/` are **fictional** test letters with
 invented people and numbers. They are rendered from the `.txt` files by
 `uv run python -m eval.fixtures.generate_letters` (run in `backend/`). Each letter has a
@@ -113,6 +140,8 @@ must keep. Measurement and check scripts, run in `backend/`:
 | ------- | ------------ |
 | `uv run python -m eval.measure_name_detection` | Name-detection coverage (PRIVACY.md) |
 | `uv run python -m eval.measure_grounding_threshold` | Similarity of true and false quotes, for the grounding threshold (ADR-019) |
+| `uv run python -m eval.measure_relevance_threshold` | Similarity of calibration questions to the knowledge base and to letters, for the chat's relevance threshold (ADR-030; needs the ingested database) |
+| `uv run python -m eval.chat_demo` | Five questions about a fictional letter with the **real** LLM (six paid calls) |
 | `uv run python -m eval.analyze_fixtures [--variant png]` | Full analysis of every fixture with the **real** LLM (needs the key; one paid call per letter) |
 
 ## Develop without Docker
@@ -127,7 +156,8 @@ cd backend
 cp .env.example .env        # same database password as the root .env; set ANTHROPIC_API_KEY,
                             # LLM_MODEL and EMBEDDING_MODEL (tests never read this file)
 uv sync
-uv run uvicorn app.main:create_app --factory --reload
+# The backend loads the embedding model at startup; this keeps Hugging Face's telemetry off.
+HF_HUB_DISABLE_TELEMETRY=1 uv run uvicorn app.main:create_app --factory --reload
 
 # Frontend (in another terminal)
 cd frontend

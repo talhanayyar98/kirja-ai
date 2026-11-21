@@ -1,0 +1,90 @@
+# Questions for choosing the chat's relevance threshold (RETRIEVAL_MIN_SIMILARITY), read by
+# eval/measure_relevance_threshold.py. See ADR-030 in docs/ARCHITECTURE.md.
+#
+# This set is only for calibration. Phase 8 evaluates the chat on a separate set
+# (eval/questions.yaml), so the threshold is not tuned on the questions it is tested on.
+#
+# knowledge_base:
+#   answerable: a page in app/knowledge/sources.yaml answers it (checked by hand when the
+#     set was written).
+#   unrelated: nothing to do with official letters; these must fall below the threshold.
+#   near_miss: Finnish public-service topics that no ingested page covers. They are close
+#     in meaning to pages that exist, so similarity alone cannot be expected to reject
+#     them; the measurement shows how many pass the threshold, and the LLM's own
+#     "not in the sources" answer has to catch those.
+#
+# letters: questions about the fictional fixture letters, measured against each letter's
+# lines, to decide whether the same similarity test can tell when a question is about the
+# letter. generic_letter_questions are asked of every letter.
+
+knowledge_base:
+  answerable:
+    - When is the due date for my back tax?
+    - Can I pay my back tax in several instalments?
+    - How do I get a new tax card?
+    - When will I get my tax refund?
+    - I cannot pay my taxes on time. Can I get a payment arrangement?
+    - Kela paid me too much benefit. What happens now?
+    - How do I appeal against a Kela decision?
+    - Who belongs to my household when I apply for housing allowance?
+    - On which day does Kela pay benefits into my account?
+    - Do I have to tell Kela if my income changes?
+    - How do I reply to a request for additional information from Migri?
+    - When should I apply for an extended residence permit?
+    - How much income do I need to get a residence permit?
+    - Can Migri withdraw my residence permit?
+    - How do I pay my vehicle tax?
+    - Can I change the number of vehicle tax instalments?
+    - How do I appeal against a vehicle tax decision?
+    - What are my rights and obligations as a resident in a housing company?
+    - Milloin jäännösvero pitää maksaa?
+    - Miten haen muutosta Kelan päätökseen?
+    - Miten vastaan Maahanmuuttoviraston täydennyspyyntöön?
+    - Kuka kuuluu ruokakuntaan, kun haen asumistukea?
+    - Milloin Kela maksaa lapsilisän?
+    - Miten maksan ajoneuvoveron?
+
+  unrelated:
+    - What is the best recipe for karjalanpiirakka?
+    - What will the weather be like in Helsinki tomorrow?
+    - Who won the ice hockey world championship in 2022?
+    - How do I learn to play the guitar?
+    - Recommend a good novel to read on holiday.
+    - How many moons does Jupiter have?
+    - Mikä on hyvä resepti lohikeittoon?
+    - Paljonko kello on nyt Tokiossa?
+    - Kuka voitti Euroviisut viime vuonna?
+
+  near_miss:
+    - How do I exchange my foreign driving licence for a Finnish one?
+    - How do I apply for Finnish citizenship?
+    - How much does a parking fine cost in Helsinki?
+    - How do I apply for a Finnish passport?
+    - How do I get a European Health Insurance Card?
+    - Miten haen Suomen kansalaisuutta?
+    - Miten saan suomalaisen ajokortin?
+
+letters:
+  vero_payment_reminder:
+    - When do I have to pay?
+    - How much do I owe?
+    - Which reference number should I use?
+  kela_information_request:
+    - Which documents do I need to send?
+    - What is the deadline for the attachments?
+    - Mitä liitteitä minun pitää toimittaa?
+  migri_additional_information:
+    - What does Migri want me to send?
+    - By when do I need to send a copy of my passport?
+    - Who is handling my application?
+  housing_company_notice:
+    - When do I need to give my keys to the maintenance company?
+    - How much is the extra charge for the renovation?
+    - Mikä on eräpäivä?
+
+generic_letter_questions:
+  - What does this letter mean?
+  - Can you summarise this letter for me?
+  - What should I do now?
+  - Is this letter important?
+  - Mitä tämä kirje tarkoittaa?

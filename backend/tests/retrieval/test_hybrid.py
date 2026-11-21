@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.knowledge.repository import ChunkHit
-from app.retrieval.hybrid import RRF_K, reciprocal_rank_fusion
+from app.retrieval.hybrid import RRF_K, HybridHit, reciprocal_rank_fusion, relevant_hits
 
 
 def hit(chunk_id: int, score: float = 0.5) -> ChunkHit:
@@ -57,3 +57,35 @@ def test_ties_are_broken_by_chunk_id() -> None:
 
 def test_empty_inputs_give_no_results() -> None:
     assert reciprocal_rank_fusion([], []) == []
+
+
+# --- Relevance gate -----------------------------------------------------------------------
+
+
+def fused_hit(chunk_id: int, similarity: float | None) -> HybridHit:
+    return HybridHit(
+        chunk=hit(chunk_id),
+        rrf_score=1 / (RRF_K + chunk_id),
+        vector_rank=chunk_id if similarity is not None else None,
+        keyword_rank=1,
+        vector_similarity=similarity,
+    )
+
+
+def test_relevant_hits_keeps_only_hits_at_or_above_the_threshold_in_fused_order() -> None:
+    hits = [fused_hit(1, 0.80), fused_hit(2, 0.90), fused_hit(3, 0.81), fused_hit(4, 0.70)]
+
+    relevant = relevant_hits(hits, min_similarity=0.81)
+
+    assert [result.chunk.chunk_id for result in relevant] == [2, 3]
+
+
+def test_relevant_hits_drops_chunks_found_only_by_keyword_search() -> None:
+    # A keyword-only hit has no similarity: it was not among the vector candidates.
+    hits = [fused_hit(1, None), fused_hit(2, 0.85)]
+
+    assert [result.chunk.chunk_id for result in relevant_hits(hits, 0.81)] == [2]
+
+
+def test_relevant_hits_is_empty_when_nothing_is_similar_enough() -> None:
+    assert relevant_hits([fused_hit(1, 0.79), fused_hit(2, 0.78)], 0.81) == []

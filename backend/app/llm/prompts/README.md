@@ -8,6 +8,9 @@ discussed on their own. `app/llm/prompt_files.py` reads them; placeholders use
 | ---- | ------- | ------- |
 | `extract_letter.md` | `extraction/extractor.py` | System prompt for extracting a `LetterExtraction` from a redacted letter |
 | `correct_invalid_output.md` | `llm/provider.py` | The one follow-up message sent when an answer fails validation; `$errors` lists the problems |
+| `answer_question.md` | `chat/answerer.py` | System prompt for answering a question from the letter's numbered lines and the guidance passages, with citations |
+| `correct_citations.md` | `chat/answerer.py` | Added to the request when an answer's citations fail the check; `$problems` and `$valid_ids` say what to fix |
 
-`extract_letter.md` has no placeholders: the output language and the letter go into the
-user message, so the system prompt is identical on every request.
+`extract_letter.md` and `answer_question.md` have no placeholders: everything that varies
+(output language, letter, guidance, conversation, question) goes into the user message, so
+the system prompt is identical on every request.

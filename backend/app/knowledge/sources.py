@@ -86,6 +86,16 @@ class SourceList(BaseModel):
         """The organisation entry a page refers to (validated to exist)."""
         return self.organisations[page.organisation]
 
+    def licences_by_name(self) -> dict[str, str]:
+        """Organisation name (as stored with each page) -> licence, for citations.
+
+        Looked up when a chunk is cited rather than stored with it, so a corrected
+        licence string shows up without re-ingesting anything.
+        """
+        return {
+            organisation.name: organisation.licence for organisation in self.organisations.values()
+        }
+
 
 def load_sources(path: Path = SOURCES_FILE) -> SourceList:
     """Read and validate a sources file. Raises pydantic.ValidationError if it is invalid."""

@@ -5,7 +5,9 @@ that is the same for every provider: validating the answer against the schema, a
 validation failure asking the model once more, with the error message. A provider
 implementation only has to turn a conversation into JSON text (_generate_json).
 
-complete() (plain text) is added in Phase 5, when the chat needs it.
+Letter extraction and the chat both use complete_structured: the chat's answer is a
+small schema too (whether the sources answer the question, and the answer). A plain-text
+complete() will be added only when something needs it.
 """
 
 import logging
@@ -71,7 +73,7 @@ class LlmProvider(ABC):
         except ValidationError as error:
             _log_validation_failure("LLM answer failed validation again; giving up", error)
             raise InvalidLlmOutputError(
-                "The AI service returned an analysis in an unexpected format. Try again."
+                "The AI service returned an answer in an unexpected format. Try again."
             ) from error
 
     @abstractmethod

@@ -8,12 +8,18 @@ account [IBAN_1]"), and the user's browser gets the mapping back to show the rea
 The mapping lives only in the objects returned for one request. It is never logged and
 never stored; the only thing logged about redaction is how many values of each type
 were replaced.
+
+Text that already contains placeholders (the redacted letter and the conversation that
+the chat sends back, Phase 5) can be redacted again safely: existing placeholders are
+left as they are, and new ones are numbered after the highest number already used for
+their type, so [NAME_1] can never stand for two different values.
 """
 
 import re
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import cast, get_args
 
 from app.privacy.detectors import (
     Detection,
@@ -27,6 +33,9 @@ from app.privacy.detectors import (
 from app.schemas.letter import PiiType, Redaction
 
 DetectorFunction = Callable[[str], list[Detection]]
+
+# A placeholder as this module writes it, such as [NAME_2]: the type, then the number.
+PLACEHOLDER_PATTERN = re.compile(rf"\[({'|'.join(get_args(PiiType))})_(\d+)\]")
 
 # When two detections overlap, the one with the lower number wins. Checksum-validated
 # and strict patterns are more trustworthy than the statistical name model.
@@ -73,15 +82,29 @@ class Redactor:
         return cls(name_detector=SpacyNameDetector.load())
 
     def redact_pages(self, pages: list[str]) -> RedactedDocument:
-        """Redact each page. The same value gets the same placeholder on every page."""
-        placeholders = _PlaceholderRegistry()
+        """Redact each page. The same value gets the same placeholder on every page.
+
+        `redactions` lists only the placeholders created by this call, not the ones the
+        pages already contained.
+        """
+        placeholders = _PlaceholderRegistry(numbers_in_use=highest_placeholder_numbers(pages))
         redacted_pages = [self._redact_text(page, placeholders) for page in pages]
         return RedactedDocument(pages=redacted_pages, redactions=placeholders.redactions)
 
     def detect(self, text: str) -> list[Detection]:
-        """All non-overlapping detections in `text`, ordered by position."""
+        """All non-overlapping detections in `text`, ordered by position.
+
+        Detections that touch an existing placeholder are dropped: a placeholder is
+        never redacted again, whatever a detector makes of it.
+        """
         found = [detection for detector in self._detectors for detection in detector(text)]
-        return resolve_overlaps(found)
+        placeholders = [match.span() for match in PLACEHOLDER_PATTERN.finditer(text)]
+        outside_placeholders = [
+            detection
+            for detection in found
+            if all(detection.end <= start or detection.start >= end for start, end in placeholders)
+        ]
+        return resolve_overlaps(outside_placeholders)
 
     def _redact_text(self, text: str, placeholders: "_PlaceholderRegistry") -> str:
         """Replace every detection in `text` with its placeholder."""
@@ -93,6 +116,17 @@ class Redactor:
             cursor = detection.end
         parts.append(text[cursor:])
         return "".join(parts)
+
+
+def highest_placeholder_numbers(texts: list[str]) -> Counter[PiiType]:
+    """The highest placeholder number already used in `texts`, per type."""
+    highest: Counter[PiiType] = Counter()
+    for text in texts:
+        for match in PLACEHOLDER_PATTERN.finditer(text):
+            # The pattern only matches the PiiType names, so the cast is safe.
+            pii_type = cast(PiiType, match.group(1))
+            highest[pii_type] = max(highest[pii_type], int(match.group(2)))
+    return highest
 
 
 def resolve_overlaps(detections: list[Detection]) -> list[Detection]:
@@ -115,9 +149,10 @@ def resolve_overlaps(detections: list[Detection]) -> list[Detection]:
 class _PlaceholderRegistry:
     """Hands out placeholders like [NAME_1] and remembers which value each one stands for."""
 
-    def __init__(self) -> None:
+    def __init__(self, numbers_in_use: Counter[PiiType]) -> None:
+        """Start each type's numbering after the highest number already in use."""
         self._placeholder_by_value: dict[tuple[PiiType, str], str] = {}
-        self._count_by_type: Counter[PiiType] = Counter()
+        self._count_by_type: Counter[PiiType] = Counter(numbers_in_use)
         self.redactions: list[Redaction] = []
 
     def placeholder_for(self, detection: Detection) -> str:

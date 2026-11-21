@@ -58,6 +58,9 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # pytest's plain `assert` is how tests are written.
 "tests/**" = ["S101"]
+# The refusal translations: Ukrainian and Russian one-letter words such as "у" and "і"
+# are flagged because they look like the Latin letters y and i. They are meant.
+"app/chat/refusals.py" = ["RUF001"]
 
 [tool.mypy]
 strict = true

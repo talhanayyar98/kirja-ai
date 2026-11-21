@@ -20,8 +20,27 @@ flowchart TD
     redact -. "mapping: browser only" .-> response
 ```
 
-`app/pipeline.py` is the only code that orders these steps. The chat (retrieve → answer →
-cite) is added in later phases; see [PROJECT_SPEC.md](PROJECT_SPEC.md).
+`app/pipeline.py` is the only code that orders these steps.
+
+### Asking about a letter (POST /chat)
+
+```mermaid
+flowchart TD
+    request["Request: redacted letter + analysis,<br/>conversation, question"] --> redact["Redaction again<br/>letter, conversation and question"]
+    redact --> search["Hybrid search<br/>previous question + question"]
+    search --> gate{"Relevance gate<br/>cosine ≥ 0.81?"}
+    gate -- "chunks that pass, top 5" --> sources["Sources<br/>[L1]..[Ln] letter lines, [1]..[5] guidance"]
+    sources --> empty{"Anything to<br/>answer from?"}
+    empty -- "no" --> refuse["Refusal written by the backend<br/>names the letter's sender"]
+    empty -- "yes" --> llm["LLM, structured output<br/>answer_found + answer with markers"]
+    llm -- "answer_found false" --> refuse
+    llm --> check{"Every marker a<br/>provided source?"}
+    check -- "no: regenerate once" --> llm
+    check -- "no, twice" --> refuse
+    check -- "yes" --> answer["Answer + citations<br/>(letter line or page, licence)"]
+```
+
+`app/chat/answerer.py` is the only code that orders these steps.
 
 ### Building the knowledge base (make ingest)
 
@@ -560,13 +579,12 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   added; RRF uses only ranks. k = 60 is the value from the paper that introduced it
   (Cormack, Clarke and Büttcher, SIGIR 2009). It has nothing else to tune, which keeps
   it explainable.
-- **Not in Phase 4:** the relevance gate that makes the chat refuse when nothing relevant
-  is found. RRF scores are not relevance scores, so the gate will be built on the vector
-  similarity, which every fused result carries, and calibrated against questions in
-  Phase 5.
+- **The relevance gate** that keeps irrelevant chunks away from the chat is not RRF: RRF
+  scores are ranks, not relevance. It is built on the vector similarity and calibrated
+  on questions; see ADR-030.
 - **Consequences:** e5 similarities cluster between about 0.7 and 1.0 (model card FAQ), so
-  absolute similarities mean little; only their order does, until Phase 5 calibrates a
-  threshold.
+  absolute similarities mean little except against a threshold measured on real
+  questions (ADR-030).
 
 ### ADR-028: SQL is tested against Postgres, opt-in, in a throwaway schema
 
@@ -579,4 +597,122 @@ Each entry is short on purpose: the context, the decision, and what it costs.
 - **Consequences:** `make test` alone skips these tests (pytest lists them as skipped).
   They must be run with the variable set before a phase is committed; the README shows
   how.
+
+### ADR-029: The chat is stateless; the browser sends the letter back each time
+
+- **Context:** a follow-up question needs the letter and the conversation so far. The
+  spec rules out storing user documents and user accounts.
+- **Decision:** `POST /chat` receives the redacted letter text and analysis exactly as
+  `POST /letters/analyze` returned them, the conversation so far and the question. The
+  backend stores nothing between requests. Only the last `CHAT_MAX_HISTORY_MESSAGES` (6)
+  messages are used; citation markers are removed from earlier answers, because their
+  numbers referred to an earlier question's sources.
+- **The analysis has one schema for both directions.** Because the analysis is now also
+  input, FastAPI would have split its schema into `LetterAnalysis-Input` and
+  `-Output` (fields with defaults are optional on input, required on output). The letter
+  models set `json_schema_mode_override="serialization"` and
+  `json_schema_serialization_defaults_required=True`, so there is one schema, the
+  response one, and the browser can send back exactly what it received. As a side effect,
+  `verified` and `currency` are now marked required in the response schema, which they
+  always were in practice.
+- **Of the analysis, only `sender` is used** (for the refusal message, ADR-030). The
+  answer is grounded in the letter text itself; the analysis is derived from it.
+- **Consequences:** each request carries the letter again (a few kilobytes) and is
+  embedded, searched and redacted again. Nothing to clean up, and no session to leak.
+
+### ADR-030: Refusal is decided in code, by a calibrated relevance gate
+
+- **Context:** the spec asks the chat to refuse when the sources do not support an
+  answer, decided in code and not left to the LLM alone.
+- **Decision, in order** (`chat/answerer.py`):
+  1. Knowledge-base chunks reach the LLM only if their cosine similarity to the question
+     is at least `RETRIEVAL_MIN_SIMILARITY` (0.81). The gate filters all fused candidates
+     first and then takes the top 5 by RRF, so a strong match that only vector search
+     found is not crowded out by weak keyword matches (seen with a Finnish Migri
+     question in Phase 4: the best chunk, similarity 0.851, had no keyword match and fell
+     out of the hybrid top 3). Keyword-only candidates have no similarity and are dropped.
+  2. If the letter has no text and no chunk passes, the backend refuses without calling
+     the LLM (`no_sources`).
+  3. The LLM must answer `answer_found` first; `false` is a refusal (`not_in_sources`).
+  4. The citation check (ADR-031); a second failure is a refusal (`invalid_citations`).
+  Every refusal's text comes from `chat/refusals.py`, in the output language, and names
+  the letter's sender as the one to ask, never the model's own words or invented
+  contact details.
+- **Calibration** (`eval/measure_relevance_threshold.py`, questions in
+  `eval/relevance_calibration.yaml`, kept apart from Phase 8's evaluation questions so the
+  threshold is not tuned on its own test). Top-1 cosine similarity per question:
+
+  | Group | Questions | Min | Median | Max |
+  | ----- | --------- | --- | ------ | --- |
+  | Answerable from the knowledge base (en + fi) | 24 | 0.828 | 0.882 | 0.920 |
+  | Unrelated (recipes, sports, weather) | 9 | 0.744 | 0.773 | 0.796 |
+  | Near misses (citizenship, driving licence, passport: not ingested) | 7 | 0.804 | 0.851 | 0.876 |
+
+  0.81 lies in the gap between unrelated (≤ 0.796) and answerable (≥ 0.828): at 0.81 all
+  24 answerable questions pass and none of the unrelated ones. Near misses pass (6 of 7):
+  similarity cannot tell "how do I apply for citizenship" from the pages about residence
+  permits next to it, so for those the LLM's `answer_found` is the safeguard. The
+  sample is small; Phase 8 measures refusals on its own question set.
+- **Why the letter is not gated the same way:** measured on the four fixture letters,
+  the best similarity between a question and any line of the letter is 0.768–0.849 for
+  questions about the letter, 0.787–0.835 for generic ones ("What does this letter
+  mean?") and 0.728–0.822 for unrelated questions. The groups overlap, so any threshold
+  either refuses real questions about the letter or lets unrelated ones through. The
+  letter is therefore always given to the LLM, and the code's hold on letter answers is
+  the citation check: an answer must cite specific letter lines that exist.
+- **Follow-ups:** the search query is the user's previous message plus the question. On
+  three checked follow-ups this turned "What if I miss one of them?" from no chunk
+  passing the gate into five relevant Vero chunks, and a deliberate change of topic
+  still found its own pages first. Answers are not added: they would pull the search
+  towards whatever was cited last.
+- **Consequences:** an unrelated question about a letter costs one LLM call (the letter
+  is always a source). Generic questions about the letter can let a few marginal chunks
+  through (0.81–0.83), which the model then has to ignore. The threshold belongs to
+  `intfloat/multilingual-e5-base`; another model needs the measurement run again.
+
+### ADR-031: Citations point at letter lines and numbered passages, and are checked
+
+- **Decision:** the letter is shown to the model line by line as `[L1]`..`[Ln]`
+  (non-empty lines), the guidance as `<source id="1">`..`<source id="5">`. The model cites
+  `[L3]` or `[2]` after each claim. `chat/citation_check.py` finds every bracketed token
+  and rejects the answer if a marker refers to a source that was not provided, if a
+  citation is written in another form (`[L]`, `[1, 2]`, `[1–3]`), or if nothing is cited
+  at all. Redaction placeholders (`[NAME_1]`) are not citations. On a problem, the
+  answer is regenerated once, with the problems and the valid IDs added to the prompt;
+  a second failure is refused.
+- **Why lines:** a letter citation then points at exact text the UI can highlight
+  (Phase 7), and checking it needs no fuzzy matching. Lines are the one unit both ways of
+  reading a letter keep: a PDF text layer has no blank lines between paragraphs, OCR
+  output does. Each citation in the response carries its line number and text, or the
+  page's URL, organisation, heading path, excerpt, licence and `fetched_at`, which
+  InfoFinland's CC BY licence requires the UI to show.
+- **What it does not check:** that the cited source supports the claim next to it. That
+  is faithfulness, measured in Phase 8 with an LLM judge.
+- **Consequences:** a valid-looking answer with wrong citations passes. A bracketed
+  number that is not a citation (a law's number in brackets) fails the check, so the
+  prompt reserves square brackets for citations and placeholders.
+
+### ADR-032: Everything the chat sends to the LLM is redacted again
+
+- **Context:** the question and the conversation are typed by the user and may contain
+  a name or an identity code. The letter text comes from the browser, which the server
+  should not have to trust.
+- **Decision:** the letter text, the last messages and the question go through the
+  redactor together, in one call, before anything else (search included). Two changes
+  to the redactor make that safe on text that already has placeholders: existing
+  placeholders are never redacted again, and new ones are numbered after the highest
+  number already used for their type, so the question's name becomes `[NAME_2]` when the
+  letter already has `[NAME_1]`. The response returns the new placeholders' mapping so
+  the browser can show the real values.
+- **Verified:** redacting the redacted text of all 20 fixture files a second time, with
+  the real spaCy model, changed none of them and created no placeholder, so the line
+  numbers the browser counts match the ones the model cited. A test sends a question
+  with a fictional identity code and email and checks they reach neither the (fake) LLM
+  nor the logs.
+- **Consequences:** a spaCy pass over the letter on every question: measured 8 ms for a
+  fixture letter and 40 ms for ten times its length. A name that is `[NAME_1]` in the letter becomes a new placeholder if the user
+  types it, because the browser's mapping is not sent back; the model then cannot tell
+  they are the same person. The browser keeps the user's own words in the history, so a
+  value typed in an earlier message is redacted again on every request; that is
+  consistent within one request, which is all the model sees.
 

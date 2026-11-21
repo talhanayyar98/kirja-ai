@@ -3,12 +3,18 @@
 What data goes where, what is redacted, and what is stored. This file is updated in
 every phase that changes the data flow.
 
-## Current state (Phase 4)
+## Current state (Phase 5)
 
 The backend accepts an uploaded letter, extracts its text locally, replaces personal data
 with placeholders, and sends **only the redacted text** to an LLM (Anthropic's Messages
 API) to extract deadlines, amounts and actions. Nothing from the letter is stored by the
 backend.
+
+Phase 5 adds the chat. The browser sends the redacted letter, the conversation so far and
+the new question with every request; the backend stores none of it. Before anything is
+searched or sent, the question, the conversation and the letter text are redacted
+(again, for the letter), so a name or identity code the user types is replaced by a
+placeholder too (ADR-032). The question is embedded locally to search the knowledge base.
 
 Phase 4 adds a knowledge base of public guidance pages. It holds no user data: it is
 built by a command-line tool from the pages listed in `sources.yaml`, and nothing a user
@@ -36,6 +42,12 @@ is never sent to an outside service to be embedded.
 | Ingestion requests to infofinland.fi, vero.fi, kela.fi, migri.fi and traficom.fi | Those sites see the server's IP address and the `INGEST_USER_AGENT` string; nothing else is sent (plain GET requests, no cookies kept between runs) | Their own logs, under their own policies |
 | Embedding model download | Hugging Face sees the server's IP address when the model is first downloaded. Its library's telemetry is switched off (`HF_HUB_DISABLE_TELEMETRY=1` in the Docker image and in `make ingest`) | Model files: the `kirje_model-cache` volume, or `~/.cache/huggingface` outside Docker |
 | Retrieval debug queries (`python -m app.retrieval.debug`) | Embedded locally and searched in Postgres; printed to the terminal only | Not kept |
+| Chat request: redacted letter text and analysis, conversation, question | Backend memory. Redacted again; the redacted question (with the user's previous message) is embedded locally and searched in Postgres | Until the response is sent |
+| Redacted letter lines, guidance passages, last 6 messages and the question | The LLM provider, inside the chat request (see below) | Not kept by the backend |
+| The chat's answer and its citations | The HTTP response only | Not kept by the backend; never logged |
+| Placeholders created for the question or conversation, with their original values | The HTTP response only, so the browser can show the real values | Not kept by the backend; never logged |
+| Per-question chat metadata: redaction counts, number of candidate and passed chunks, their similarities, refusal reason, number of LLM attempts, citation problems by source ID (such as "[7] is not one of the sources") | Backend logs | Same as backend logs |
+| Embedding model update check | Every time the model is loaded (backend start, `make ingest`, the debug and eval commands), the Hugging Face library asks huggingface.co whether the model changed, even when it is cached; the "unauthenticated requests to the HF Hub" warning on each load shows the request. `HF_HUB_OFFLINE=1` stops it once the model is downloaded; it is not set by default | huggingface.co's own logs |
 
 In Docker, `/tmp` in the backend container is an in-memory tmpfs, so the temporary files
 above never reach a disk and do not survive a container restart. When the backend is
@@ -44,8 +56,11 @@ run directly on a developer machine, `/tmp` is that machine's normal disk.
 ### The LLM provider
 
 The extraction request contains the extraction instructions, the output language and the
-redacted letter text; nothing else about the user or the request. It is sent to
-Anthropic's Messages API with the key from `ANTHROPIC_API_KEY`.
+redacted letter text; nothing else about the user or the request. A chat request contains
+the answering instructions, the output language, the redacted letter as numbered lines,
+up to five public guidance passages, the last six messages of the conversation (redacted,
+without citation markers) and the redacted question. Both are sent to Anthropic's
+Messages API with the key from `ANTHROPIC_API_KEY`.
 
 - **Retention:** "For Anthropic API users, we automatically delete inputs and outputs on
   our backend within 30 days of receipt or generation". The exceptions are: services
@@ -74,6 +89,9 @@ These policies can change; check the linked pages before relying on them.
   switched off (ADR-022). A test proves the letter does not reach the logs at DEBUG.
 - Tests upload the fictional Migri letter, which has every kind of personal data, and
   assert that none of it is in what the (fake) LLM receives.
+- The chat logs numbers and source IDs only. A test asks a question containing a
+  fictional identity code and email address and asserts that neither, nor the question
+  or the answer text, appears in the logs or in what the (fake) LLM receives.
 
 ### What is redacted
 
@@ -146,6 +164,9 @@ Since Phase 3, every gap below means the value is **sent to the LLM provider**, 
 shown in the redacted text.
 
 - **Names the model misses** stay in the text (see above).
+- **Chat questions have the same gaps.** What the user types goes through the same
+  detectors, so a name the model misses, an inline address or a passport number in a
+  question is sent to the LLM provider. Short questions give spaCy little context.
 - **OCR damage defeats the checksums.** A HETU or IBAN misread by OCR (one wrong
   character) fails its checksum and is not redacted. The checksum is what keeps case
   numbers and reference numbers from being redacted by mistake; the trade-off is
@@ -170,5 +191,4 @@ shown in the redacted text.
 
 ## Planned (later phases)
 
-- **Phase 5:** chat questions, chat history and knowledge-base passages are sent to the
-  LLM provider together with the redacted letter.
+- **Phase 6:** the reply draft sends the redacted letter's analysis to the LLM provider.
