@@ -44,7 +44,8 @@ cp .env.example .env        # then set POSTGRES_PASSWORD (letters, digits, - and
 docker compose up --build   # same as: make dev
 ```
 
-- Frontend: http://localhost:3000 shows the backend and database status.
+- Frontend: http://localhost:3000 is the upload page; it also shows the backend and
+  database status.
 - Backend: http://localhost:8000/health returns `{"status": "ok", "db": "ok"}`.
 
 All three services listen on 127.0.0.1 only.
