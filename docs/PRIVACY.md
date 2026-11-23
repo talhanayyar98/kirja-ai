@@ -44,6 +44,7 @@ is never sent to an outside service to be embedded.
 | Database migration records (`schema_migrations`) | The Postgres volume `kirje_db-data` | Until the volume is deleted |
 | Next.js usage telemetry | Not sent from the Docker image (`NEXT_TELEMETRY_DISABLED=1`). Sent by local `npm run dev` unless disabled with `npx next telemetry disable` | n/a |
 | Web fonts | Not fetched: the frontend uses system fonts | n/a |
+| The analysis response in the browser, including the placeholder mapping | The tab's JavaScript memory (`frontend/src/lib/letter-store.ts`, ADR-035). Never in the URL, cookies, `localStorage` or `sessionStorage` | Until the tab is reloaded or closed, or another letter is analysed |
 | Knowledge base: public guidance pages, their chunks and embeddings | The Postgres volume `kirje_db-data` (`knowledge_pages`, `knowledge_chunks`) | Until the page leaves `sources.yaml` and ingestion runs again, or the volume is deleted |
 | Ingestion requests to infofinland.fi, vero.fi, kela.fi, migri.fi and traficom.fi | Those sites see the server's IP address and the `INGEST_USER_AGENT` string; nothing else is sent (plain GET requests, no cookies kept between runs) | Their own logs, under their own policies |
 | Embedding model download | Hugging Face sees the server's IP address when the model is first downloaded. Its library's telemetry is switched off (`HF_HUB_DISABLE_TELEMETRY=1` in the Docker image and in `make ingest`) | Model files: the `kirje_model-cache` volume, or `~/.cache/huggingface` outside Docker |
