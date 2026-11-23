@@ -806,3 +806,19 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   along with the analysis (a few kilobytes). None of the review notices' translations
   has been checked by a native speaker yet.
 
+### ADR-035: The analysis lives in the tab's memory only
+
+- **Context:** the upload page and the results page (`/letter`) are separate routes, so
+  the analysis must outlive the navigation between them. It holds the placeholder
+  mapping, which is the user's real personal data (ADR-013).
+- **Decision:** `lib/letter-store.ts` keeps the current analysis in a module-level
+  variable, read through React's `useSyncExternalStore`. It is never put in the URL,
+  cookies, `localStorage` or `sessionStorage`. Client-side navigation keeps it; a reload,
+  a new tab or closing the tab loses it.
+- **Why not browser storage:** `sessionStorage` would survive a reload, but browsers may
+  write it to disk to restore the session after a restart, and `localStorage` keeps it
+  until it is deleted. A URL would put the data in the history and in server logs.
+- **Why not a React context:** a context needs a provider component in the root layout
+  for one value with one writer. The module and the hook are the whole mechanism.
+- **Consequences:** reloading `/letter` shows an empty state with a link back to the
+  upload page; the letter must be analysed again (another LLM call).

@@ -8,6 +8,10 @@
 import type { components } from "./api-types";
 
 export type HealthResponse = components["schemas"]["HealthResponse"];
+export type AnalyzeLetterResponse = components["schemas"]["AnalyzeLetterResponse"];
+export type LetterAnalysis = components["schemas"]["LetterAnalysis"];
+export type OutputLanguage = components["schemas"]["Body_analyzeLetter"]["output_language"];
+export type PiiType = components["schemas"]["Redaction"]["type"];
 
 /** A failed backend call. `status` is null when no HTTP response arrived at all. */
 export class ApiError extends Error {
@@ -38,11 +42,13 @@ function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function requestJson<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
   try {
+    // No Content-Type header: for a FormData body the browser sets it, with the
+    // multipart boundary that the server needs to split the parts.
     response = await fetch(`${API_URL}${path}`, {
-      signal,
+      ...init,
       headers: { Accept: "application/json" },
     });
   } catch (error) {
@@ -54,17 +60,61 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   }
 
   if (!response.ok) {
-    throw new ApiError(
-      `The backend answered ${path} with HTTP ${response.status}.`,
-      response.status,
-    );
+    throw new ApiError(await readErrorMessage(path, response), response.status);
   }
   // Trusted cast: the backend validates every response against the same Pydantic model
   // these types are generated from.
   return (await response.json()) as T;
 }
 
+/**
+ * The backend's own message for a failed request, or a generic one.
+ *
+ * The endpoints and the upload size limit answer errors with {"detail": "<message>"},
+ * and those messages are written for the user ("The file is not a PDF, PNG or JPEG").
+ * FastAPI's request validation errors carry a list in `detail` instead; they mean this
+ * client sent a malformed request, so the generic message is the honest one.
+ */
+async function readErrorMessage(path: string, response: Response): Promise<string> {
+  const generic = `The backend answered ${path} with HTTP ${response.status}.`;
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    // Not JSON (a proxy's HTML error page, for example): nothing more specific to show.
+    return generic;
+  }
+  return detailMessage(body) ?? generic;
+}
+
+function detailMessage(body: unknown): string | null {
+  if (typeof body === "object" && body !== null && "detail" in body) {
+    return typeof body.detail === "string" ? body.detail : null;
+  }
+  return null;
+}
+
 /** GET /health: whether the API is up and can reach its database. */
 export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  return getJson<HealthResponse>("/health", signal);
+  return requestJson<HealthResponse>("/health", { signal });
+}
+
+/**
+ * POST /letters/analyze: read the letter, hide personal data, and analyse it.
+ *
+ * `outputLanguage` is the language the summary and descriptions are written in.
+ */
+export function analyzeLetter(
+  file: File,
+  outputLanguage: OutputLanguage,
+  signal?: AbortSignal,
+): Promise<AnalyzeLetterResponse> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("output_language", outputLanguage);
+  return requestJson<AnalyzeLetterResponse>("/letters/analyze", {
+    method: "POST",
+    body: form,
+    signal,
+  });
 }
