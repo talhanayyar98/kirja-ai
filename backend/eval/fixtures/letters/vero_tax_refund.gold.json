@@ -1,0 +1,29 @@
+{
+  "_note": "Gold data for the FICTIONAL letter of the same name. pii and must_keep: what redaction must hide and keep. expected: what the analysis should extract; see eval/gold.py. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Maija Meikäläinen"
+    ],
+    "ADDRESS": [
+      "Mallikuja 3\n40100 Jyväskylä"
+    ],
+    "IBAN": [
+      "FI21 1234 5600 0007 85"
+    ]
+  },
+  "must_keep": [
+    "Verohallinto",
+    "318,45",
+    "4.8.2027"
+  ],
+  "expected": {
+    "deadlines": [],
+    "amounts": [
+      {
+        "value": "318.45"
+      }
+    ],
+    "reference_numbers": [],
+    "actions": []
+  }
+}

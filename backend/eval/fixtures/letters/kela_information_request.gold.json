@@ -1,5 +1,5 @@
 {
-  "_note": "Expected personal data in the FICTIONAL letter of the same name, and values that redaction must leave alone. All people, codes and numbers are invented.",
+  "_note": "Gold data for the FICTIONAL letter of the same name. pii and must_keep: what redaction must hide and keep. expected: what the analysis should extract; see eval/gold.py. All people, codes and numbers are invented.",
   "pii": {
     "NAME": [
       "Maija Esimerkki"
@@ -11,5 +11,24 @@
   "must_keep": [
     "Kela",
     "28.4.2027"
-  ]
+  ],
+  "expected": {
+    "deadlines": [
+      {
+        "date": "2027-04-28",
+        "quote": "viimeistään 28.4.2027:"
+      }
+    ],
+    "amounts": [],
+    "reference_numbers": [],
+    "actions": [
+      {
+        "quotes": [
+          "Toimita meille seuraavat liitteet viimeistään 28.4.2027:",
+          "- vuokrasopimus",
+          "- tiliotteet maaliskuulta 2027"
+        ]
+      }
+    ]
+  }
 }

@@ -11,33 +11,14 @@ from pydantic import ValidationError
 from app.privacy.detectors import Detection
 from app.privacy.redactor import Redactor, resolve_overlaps
 from app.schemas.letter import Redaction
-from tests.redaction_helpers import load_gold_letter, restore
+from eval.gold import letter_names
+from tests.redaction_helpers import load_gold_letter, redactor_for_names, restore
 
-LETTERS_WITH_GOLD = [
-    "vero_payment_reminder",
-    "kela_information_request",
-    "housing_company_notice",
-    "migri_additional_information",
-]
-
-
-def _detector_for(names: list[str]) -> Redactor:
-    """A redactor whose name detector finds exactly `names` wherever they occur."""
-
-    def find_names(text: str) -> list[Detection]:
-        detections: list[Detection] = []
-        for name in names:
-            start = text.find(name)
-            while start != -1:
-                detections.append(Detection(start, start + len(name), "NAME", name))
-                start = text.find(name, start + 1)
-        return detections
-
-    return Redactor(name_detector=find_names)
+LETTERS_WITH_GOLD = letter_names()
 
 
 def _no_names() -> Redactor:
-    return _detector_for([])
+    return redactor_for_names([])
 
 
 # --- On the fixture letters ----------------------------------------------------------------
@@ -46,7 +27,7 @@ def _no_names() -> Redactor:
 @pytest.mark.parametrize("letter_name", LETTERS_WITH_GOLD)
 def test_every_gold_value_is_removed(letter_name: str) -> None:
     letter = load_gold_letter(letter_name)
-    redactor = _detector_for(letter.pii.get("NAME", []))
+    redactor = redactor_for_names(letter.pii.get("NAME", []))
 
     [redacted] = redactor.redact_pages([letter.text]).pages
 
@@ -57,7 +38,7 @@ def test_every_gold_value_is_removed(letter_name: str) -> None:
 @pytest.mark.parametrize("letter_name", LETTERS_WITH_GOLD)
 def test_references_amounts_dates_and_senders_are_kept(letter_name: str) -> None:
     letter = load_gold_letter(letter_name)
-    redactor = _detector_for(letter.pii.get("NAME", []))
+    redactor = redactor_for_names(letter.pii.get("NAME", []))
 
     [redacted] = redactor.redact_pages([letter.text]).pages
 
@@ -68,7 +49,7 @@ def test_references_amounts_dates_and_senders_are_kept(letter_name: str) -> None
 @pytest.mark.parametrize("letter_name", LETTERS_WITH_GOLD)
 def test_mapping_restores_the_original_text_exactly(letter_name: str) -> None:
     letter = load_gold_letter(letter_name)
-    redactor = _detector_for(letter.pii.get("NAME", []))
+    redactor = redactor_for_names(letter.pii.get("NAME", []))
 
     document = redactor.redact_pages([letter.text])
 
@@ -78,7 +59,7 @@ def test_mapping_restores_the_original_text_exactly(letter_name: str) -> None:
 @pytest.mark.parametrize("letter_name", LETTERS_WITH_GOLD)
 def test_detected_types_match_the_gold_file(letter_name: str) -> None:
     letter = load_gold_letter(letter_name)
-    redactor = _detector_for(letter.pii.get("NAME", []))
+    redactor = redactor_for_names(letter.pii.get("NAME", []))
 
     document = redactor.redact_pages([letter.text])
 
@@ -113,7 +94,7 @@ def test_new_placeholders_are_numbered_after_those_already_in_the_text() -> None
     letter = "Hyvä [NAME_1], soita [PHONE_2]."
     question = "Is Liisa Testinen allowed to call 040 123 4567?"
 
-    document = _detector_for(["Liisa Testinen"]).redact_pages([letter, question])
+    document = redactor_for_names(["Liisa Testinen"]).redact_pages([letter, question])
 
     assert document.pages == [letter, "Is [NAME_2] allowed to call [PHONE_3]?"]
     assert [redaction.placeholder for redaction in document.redactions] == ["[NAME_2]", "[PHONE_3]"]
@@ -121,7 +102,7 @@ def test_new_placeholders_are_numbered_after_those_already_in_the_text() -> None
 
 def test_existing_placeholders_are_never_redacted_again() -> None:
     # A name detector that would tag the placeholder's text as a name.
-    document = _detector_for(["NAME_1"]).redact_pages(["Hyvä [NAME_1], tervetuloa."])
+    document = redactor_for_names(["NAME_1"]).redact_pages(["Hyvä [NAME_1], tervetuloa."])
 
     assert document.pages == ["Hyvä [NAME_1], tervetuloa."]
     assert document.redactions == []
@@ -129,7 +110,7 @@ def test_existing_placeholders_are_never_redacted_again() -> None:
 
 def test_redacting_redacted_text_again_changes_nothing() -> None:
     letter = load_gold_letter("migri_additional_information")
-    redactor = _detector_for(letter.pii.get("NAME", []))
+    redactor = redactor_for_names(letter.pii.get("NAME", []))
     [redacted] = redactor.redact_pages([letter.text]).pages
 
     again = redactor.redact_pages([redacted])
@@ -159,7 +140,7 @@ def test_hetu_wins_over_the_phone_number_inside_it() -> None:
 
 
 def test_email_wins_over_a_name_found_inside_it() -> None:
-    redactor = _detector_for(["riikka.laaksonen"])
+    redactor = redactor_for_names(["riikka.laaksonen"])
 
     [redacted] = redactor.redact_pages(["Kysy: riikka.laaksonen@example.com"]).pages
 

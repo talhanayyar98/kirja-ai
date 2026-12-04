@@ -6,8 +6,11 @@ Every letter is fictional: invented people, numbers and amounts, and a banner on
 first line saying it is not a real letter. For each <name>.txt this writes:
 
 - <name>.png              clean A4 page at 300 DPI, like a good scan
-- <name>_scanned.pdf      that page as an image-only PDF (no text layer, needs OCR)
 - <name>_text_layer.pdf   a digitally created PDF with a real text layer
+
+and, for the letters in OCR_TEST_LETTERS only, because these files are over 1 MB per letter:
+
+- <name>_scanned.pdf      that page as an image-only PDF (no text layer, needs OCR)
 - <name>_photo.jpg        a phone-photo imitation: smaller, tilted 3 degrees, mild noise
 - <name>_low_quality.jpg  a bad photo: small, blurred, low contrast, noisy, tilted
 
@@ -25,6 +28,17 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 LETTERS_DIR = Path(__file__).parent / "letters"
+
+# The letters whose scans and photos the intake tests read. The evaluation uses the .png
+# of every letter; eval/measure_grounding_threshold.py renders the photos it needs itself.
+OCR_TEST_LETTERS = frozenset(
+    {
+        "housing_company_notice",
+        "kela_information_request",
+        "migri_additional_information",
+        "vero_payment_reminder",
+    }
+)
 
 # A4 at 300 DPI, the resolution of a typical office scan.
 PAGE_SIZE_PIXELS = (2480, 3508)
@@ -56,27 +70,33 @@ def main() -> None:
     if not letter_paths:
         raise SystemExit(f"No .txt letters found in {LETTERS_DIR}")
     for letter_path in letter_paths:
-        render_letter(letter_path)
+        render_letter(letter_path, LETTERS_DIR, with_photos=letter_path.stem in OCR_TEST_LETTERS)
         print(f"Rendered {letter_path.stem}")
 
 
-def render_letter(letter_path: Path) -> None:
-    """Write all variants of one letter next to its .txt file."""
+def render_letter(letter_path: Path, output_dir: Path, *, with_photos: bool) -> None:
+    """Write one letter's variants into `output_dir`; the scan and photos only if asked."""
     lines = letter_path.read_text(encoding="utf-8").splitlines()
-    stem = letter_path.with_suffix("")
+    stem = output_dir / letter_path.stem
     page = render_page(lines)
 
     page.save(f"{stem}.png", dpi=(DPI, DPI))
+    write_text_layer_pdf(lines, Path(f"{stem}_text_layer.pdf"))
+    if with_photos:
+        write_scan_and_photos(page, stem)
+    page.close()
+
+
+def write_scan_and_photos(page: Image.Image, stem: Path) -> None:
+    """Write the page as a scanned PDF and as a good and a bad phone photo."""
     page.save(
         f"{stem}_scanned.pdf",
         resolution=DPI,
         creationDate=FIXED_PDF_DATE,
         modDate=FIXED_PDF_DATE,
     )
-    write_text_layer_pdf(lines, Path(f"{stem}_text_layer.pdf"))
     imitate_phone_photo(page).save(f"{stem}_photo.jpg", quality=85)
     imitate_bad_photo(page).save(f"{stem}_low_quality.jpg", quality=30)
-    page.close()
 
 
 def render_page(lines: list[str]) -> Image.Image:

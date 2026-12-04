@@ -1,0 +1,70 @@
+{
+  "_note": "Gold data for the FICTIONAL letter of the same name. pii and must_keep: what redaction must hide and keep. expected: what the analysis should extract; see eval/gold.py. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Matti Meikäläinen"
+    ],
+    "ADDRESS": [
+      "Mallikatu 2 A 1\n00100 Helsinki"
+    ],
+    "IBAN": [
+      "FI21 1234 5600 0007 85"
+    ]
+  },
+  "must_keep": [
+    "Esimerkkiperintä Oy",
+    "96,25",
+    "12.11.2027",
+    "RF18 5390 0754 7034"
+  ],
+  "expected": {
+    "deadlines": [
+      {
+        "date": "2027-11-12",
+        "quote": "Eräpäivä 12.11.2027"
+      },
+      {
+        "date": "2027-11-05",
+        "quote": "kirjallisesti viimeistään 5.11.2027.",
+        "optional": true
+      }
+    ],
+    "amounts": [
+      {
+        "value": "96.25"
+      },
+      {
+        "value": "89.90",
+        "optional": true
+      },
+      {
+        "value": "1.35",
+        "optional": true
+      },
+      {
+        "value": "5.00",
+        "optional": true
+      }
+    ],
+    "reference_numbers": [
+      {
+        "number": "RF18 5390 0754 7034"
+      }
+    ],
+    "actions": [
+      {
+        "quotes": [
+          "Maksettava yhteensä 96,25 euroa",
+          "Eräpäivä 12.11.2027",
+          "Viitenumero RF18 5390 0754 7034"
+        ]
+      },
+      {
+        "quotes": [
+          "Jos lasku on mielestäsi väärä, ilmoita siitä kirjallisesti viimeistään 5.11.2027."
+        ],
+        "optional": true
+      }
+    ]
+  }
+}

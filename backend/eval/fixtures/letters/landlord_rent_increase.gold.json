@@ -1,0 +1,48 @@
+{
+  "_note": "Gold data for the FICTIONAL letter of the same name. pii and must_keep: what redaction must hide and keep. expected: what the analysis should extract; see eval/gold.py. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Olena Kovalenko"
+    ],
+    "ADDRESS": [
+      "Testikatu 30 B 18\n20500 Turku"
+    ]
+  },
+  "must_keep": [
+    "Vuokratalo Esimerkki Oy",
+    "805,50",
+    "1.9.2027",
+    "1010 2020 3030 4"
+  ],
+  "expected": {
+    "deadlines": [
+      {
+        "date": "2027-09-01",
+        "quote": "Vuokrasi nousee 1.9.2027 alkaen.",
+        "optional": true
+      }
+    ],
+    "amounts": [
+      {
+        "value": "805.50"
+      },
+      {
+        "value": "780.00",
+        "optional": true
+      }
+    ],
+    "reference_numbers": [
+      {
+        "number": "1010 2020 3030 4"
+      }
+    ],
+    "actions": [
+      {
+        "quotes": [
+          "Maksa vuokra joka kuukauden 5. päivään mennessä viitenumerolla 1010 2020 3030 4.",
+          "Uusi vuokra on 805,50 euroa kuukaudessa."
+        ]
+      }
+    ]
+  }
+}

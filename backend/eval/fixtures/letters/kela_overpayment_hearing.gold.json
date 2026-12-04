@@ -1,0 +1,38 @@
+{
+  "_note": "Gold data for the FICTIONAL letter of the same name. pii and must_keep: what redaction must hide and keep. expected: what the analysis should extract; see eval/gold.py. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Maija Esimerkki",
+      "Laura Virtanen"
+    ],
+    "ADDRESS": [
+      "Testikuja 7 B 2\n15100 Lahti"
+    ]
+  },
+  "must_keep": [
+    "Kela",
+    "436,20",
+    "24.9.2027"
+  ],
+  "expected": {
+    "deadlines": [
+      {
+        "date": "2027-09-24",
+        "quote": "viimeistään 24.9.2027."
+      }
+    ],
+    "amounts": [
+      {
+        "value": "436.20"
+      }
+    ],
+    "reference_numbers": [],
+    "actions": [
+      {
+        "quotes": [
+          "Lähetä meille kirjallinen selitys asiasta"
+        ]
+      }
+    ]
+  }
+}
