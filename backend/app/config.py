@@ -157,6 +157,14 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
+    @field_validator("cors_origins")
+    @classmethod
+    def origins_are_named(cls, value: list[str]) -> list[str]:
+        """Reject "*": any website could then use this API through its visitors' browsers."""
+        if "*" in value:
+            raise ValueError("CORS_ORIGINS must list the allowed origins, not '*'")
+        return value
+
 
 @lru_cache
 def get_settings() -> Settings:
