@@ -59,9 +59,10 @@ def detect_hetus(text: str) -> list[Detection]:
 
 # IBANs are usually printed in groups of four ("FI21 1234 5600 0007 85"). The pattern
 # allows that, so it can also swallow a following capitalised word such as "EUR";
-# detect_ibans() trims trailing groups until the checksum passes.
+# detect_ibans() trims trailing groups until the checksum passes. "Fl" is a common OCR
+# misreading of "FI" (found on a clean scan, Phase 8).
 _IBAN_CANDIDATE = re.compile(
-    r"(?<![0-9A-Za-z])[A-Z]{2}\d{2}(?:[ ]?[0-9A-Z]{1,4}){3,8}(?![0-9A-Za-z])", re.ASCII
+    r"(?<![0-9A-Za-z])(?:[A-Z]{2}|Fl)\d{2}(?:[ ]?[0-9A-Z]{1,4}){3,8}(?![0-9A-Za-z])", re.ASCII
 )
 
 # RF creditor references (ISO 11649) look like IBANs and use the same mod-97 check, but
@@ -88,7 +89,7 @@ def _longest_valid_iban_prefix(candidate: str) -> str | None:
     groups = candidate.split(" ")
     for group_count in range(len(groups), 0, -1):
         prefix = " ".join(groups[:group_count])
-        if is_valid_iban(prefix):
+        if is_valid_iban(re.sub("^Fl", "FI", prefix)):
             return prefix
     return None
 
@@ -165,8 +166,8 @@ _STREET_LINE = re.compile(
     [A-ZÅÄÖ][^\d\n]*?              # street name (or "PL" for a PO box)
     [ \t]\d+[a-zA-Z]?              # house number: 5, 12b
     (?:[ \t]*[-\u2013][ \t]*\d+)?  # number range: 3-5 (hyphen or en dash)
-    (?:[ \t]+[A-ZÅÄÖ](?![^\s]))?   # staircase letter: A
-    (?:[ \t]+(?:as\.?[ \t]*)?\d+[a-zA-Z]?)?   # apartment: 12, as. 3
+    (?:[ \t]+[A-ZÅÄÖ](?![^\s\d]))?   # staircase letter: A
+    (?:[ \t]*(?:as\.?[ \t]*)?\d+[a-zA-Z]?)?   # apartment: 12, as. 3; OCR can join "A 1" to "A1"
     """,
     re.VERBOSE,
 )

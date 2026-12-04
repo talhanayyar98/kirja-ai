@@ -1,0 +1,47 @@
+{
+  "_note": "Gold data for the FICTIONAL letter of the same name. pii and must_keep: what redaction must hide and keep. expected: what the analysis should extract; see eval/gold.py. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Matti Meikäläinen"
+    ],
+    "ADDRESS": [
+      "Esimerkkikuja 6\n70100 Kuopio"
+    ],
+    "IBAN": [
+      "FI49 5000 9420 0287 30"
+    ]
+  },
+  "must_keep": [
+    "Traficom",
+    "286,52",
+    "2.8.2027",
+    "5544 3322 1100 9"
+  ],
+  "expected": {
+    "deadlines": [
+      {
+        "date": "2027-08-02",
+        "quote": "Eräpäivä 2.8.2027"
+      }
+    ],
+    "amounts": [
+      {
+        "value": "286.52"
+      }
+    ],
+    "reference_numbers": [
+      {
+        "number": "5544 3322 1100 9"
+      }
+    ],
+    "actions": [
+      {
+        "quotes": [
+          "Ajoneuvoveroa on maksettava 286,52 euroa.",
+          "Eräpäivä 2.8.2027",
+          "Viitenumero 5544 3322 1100 9"
+        ]
+      }
+    ]
+  }
+}

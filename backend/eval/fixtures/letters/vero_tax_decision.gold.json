@@ -1,0 +1,76 @@
+{
+  "_note": "Gold data for the FICTIONAL letter of the same name. pii and must_keep: what redaction must hide and keep. expected: what the analysis should extract; see eval/gold.py. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Matti Meikäläinen"
+    ],
+    "ADDRESS": [
+      "Esimerkkikatu 8 C 21\n20100 Turku"
+    ]
+  },
+  "must_keep": [
+    "Verohallinto",
+    "1 284,60",
+    "2.8.2027",
+    "2233 4455 6677 8"
+  ],
+  "expected": {
+    "deadlines": [
+      {
+        "date": "2027-08-02",
+        "quote": "1. erä 700,00 euroa, eräpäivä 2.8.2027"
+      },
+      {
+        "date": "2027-10-01",
+        "quote": "2. erä 584,60 euroa, eräpäivä 1.10.2027"
+      },
+      {
+        "date": "2029-12-31",
+        "quote": "oikaisuvaatimuksen viimeistään 31.12.2029.",
+        "optional": true
+      }
+    ],
+    "amounts": [
+      {
+        "value": "1284.60"
+      },
+      {
+        "value": "700.00"
+      },
+      {
+        "value": "584.60"
+      }
+    ],
+    "reference_numbers": [
+      {
+        "number": "2233 4455 6677 8"
+      }
+    ],
+    "actions": [
+      {
+        "quotes": [
+          "Maksa jäännösvero kahdessa erässä:",
+          "1. erä 700,00 euroa, eräpäivä 2.8.2027"
+        ]
+      },
+      {
+        "quotes": [
+          "2. erä 584,60 euroa, eräpäivä 1.10.2027"
+        ],
+        "optional": true
+      },
+      {
+        "quotes": [
+          "Käytä maksaessasi viitenumeroa 2233 4455 6677 8."
+        ],
+        "optional": true
+      },
+      {
+        "quotes": [
+          "voit tehdä oikaisuvaatimuksen viimeistään 31.12.2029."
+        ],
+        "optional": true
+      }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 # Questions for choosing the chat's relevance threshold (RETRIEVAL_MIN_SIMILARITY), read by
 # eval/measure_relevance_threshold.py. See ADR-030 in docs/ARCHITECTURE.md.
 #
-# This set is only for calibration. Phase 8 evaluates the chat on a separate set
+# This set is only for calibration. The chat is evaluated on a separate set
 # (eval/questions.yaml), so the threshold is not tuned on the questions it is tested on.
 #
 # knowledge_base:

@@ -5,8 +5,8 @@ Run from backend/ (needs ANTHROPIC_API_KEY and LLM_MODEL in backend/.env):
 
 Each letter costs one LLM call (two if the first answer fails validation). For every
 letter it prints the analysis as JSON, then a one-line summary of what was verified and
-what was moved to uncertainties. This is the manual check for Phase 3; the measured
-evaluation with gold answers is Phase 8's eval/run_eval.py.
+what was moved to uncertainties. This is for reading analyses by hand; eval/run_eval.py
+scores them against gold data.
 """
 
 import argparse
@@ -19,8 +19,8 @@ from app.llm.anthropic_provider import AnthropicProvider
 from app.logging_setup import configure_logging
 from app.privacy.redactor import Redactor
 from app.schemas.letter import LetterAnalysis, OutputLanguage
+from eval.gold import LETTERS_DIR, letter_names
 
-LETTERS_DIR = Path(__file__).parent / "fixtures" / "letters"
 VARIANTS = {
     "text_layer": "_text_layer.pdf",
     "png": ".png",
@@ -31,10 +31,9 @@ VARIANTS = {
 
 
 def fixture_files(variant: str) -> list[Path]:
-    """One file per fixture letter, in the chosen variant."""
-    suffix = VARIANTS[variant]
-    letter_names = sorted(path.stem for path in LETTERS_DIR.glob("*.txt"))
-    return [LETTERS_DIR / f"{name}{suffix}" for name in letter_names]
+    """The fixture letters that exist in the chosen variant; only four have scans and photos."""
+    files = [LETTERS_DIR / f"{name}{VARIANTS[variant]}" for name in letter_names()]
+    return [file for file in files if file.exists()]
 
 
 def summary_line(analysis: LetterAnalysis) -> str:

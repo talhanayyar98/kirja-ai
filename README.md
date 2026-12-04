@@ -6,7 +6,7 @@ of a letter and get a plain-language explanation, the deadlines, amounts and req
 actions (each linked to the sentence it came from), and a chat that answers only from
 the letter and public agency guidance, with citations.
 
-> **Status: Phase 7 (frontend).** The backend turns an uploaded PDF, PNG
+> **Status: Phase 8 (evaluation).** The backend turns an uploaded PDF, PNG
 > or JPEG into text, replaces personal data with placeholders, and has an LLM extract the
 > deadlines, amounts, reference numbers and required actions from the redacted text.
 > Every item is then checked against the letter: its quote must be found in the text, and
@@ -20,7 +20,8 @@ the letter and public agency guidance, with citations.
 > user's language, checked so that it holds no number the letter does not.
 > The web app has an upload page and a results page: summary, deadlines, actions and amounts
 > (each linked to its place in the letter), the calendar file, the reply draft and the chat.
-> No answer from the real LLM has been checked yet: that needs a working API key. The build plan is in
+> No answer from the real LLM has been checked yet: that needs a working API key. For the
+> same reason the evaluation has only measured the parts that need no LLM. The build plan is in
 > [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below claims more than what runs.
 
 Not legal or financial advice. Always check with the agency.
@@ -164,8 +165,8 @@ with 502. How and why: ADR-033 and ADR-034 in [docs/ARCHITECTURE.md](docs/ARCHIT
 The files in `backend/eval/fixtures/letters/` are **fictional** test letters with
 invented people and numbers. They are rendered from the `.txt` files by
 `uv run python -m eval.fixtures.generate_letters` (run in `backend/`). Each letter has a
-`.gold.json` file listing the personal data redaction must remove and the values it
-must keep. Measurement and check scripts, run in `backend/`:
+`.gold.json` file listing the personal data redaction must remove, the values it
+must keep, and what the analysis should extract. Measurement and check scripts, run in `backend/`:
 
 | Command | What it does |
 | ------- | ------------ |
@@ -209,7 +210,7 @@ npm run dev
 | `make format`    | Auto-format both apps                                              |
 | `make gen-types` | Regenerate the frontend's API types from the backend's OpenAPI schema |
 | `make ingest`    | Fetch the pages in `sources.yaml` and fill the knowledge base      |
-| `make eval`      | Run the evaluation harness (Phase 8, not built yet)                |
+| `make eval`      | Evaluate the app on the fictional letters and write a report to `backend/eval/reports/` (about 100 paid LLM calls; `make eval ARGS=--skip-llm` makes none) |
 
 The SQL tests (full-text search, pgvector, ingestion) need Postgres and are skipped
 unless `KIRJE_TEST_DATABASE_URL` is set. Each test works in its own temporary schema, so

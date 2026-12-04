@@ -1,0 +1,42 @@
+{
+  "_note": "Gold data for the FICTIONAL letter of the same name. pii and must_keep: what redaction must hide and keep. expected: what the analysis should extract; see eval/gold.py. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Olena Kovalenko"
+    ],
+    "ADDRESS": [
+      "Testitie 1 A 3\n00500 Helsinki"
+    ]
+  },
+  "must_keep": [
+    "Maahanmuuttovirasto",
+    "14.5.2027",
+    "2027/45871"
+  ],
+  "expected": {
+    "deadlines": [
+      {
+        "date": "2027-05-14",
+        "quote": "henkilöllisyytesi viimeistään 14.5.2027."
+      }
+    ],
+    "amounts": [],
+    "reference_numbers": [
+      {
+        "number": "2027/45871"
+      }
+    ],
+    "actions": [
+      {
+        "quotes": [
+          "Varaa aika palvelupisteeseemme ja todista henkilöllisyytesi viimeistään 14.5.2027."
+        ]
+      },
+      {
+        "quotes": [
+          "Ota mukaan voimassa oleva passi ja yksi valokuva."
+        ]
+      }
+    ]
+  }
+}

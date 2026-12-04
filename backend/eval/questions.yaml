@@ -1,2 +1,268 @@
-# Q&A evaluation set with the expected source URLs, including questions that should be
-# refused. Written in Phase 8.
+# The evaluation's questions about retrieval and the chat, read by eval/run_eval.py.
+#
+# They are separate from relevance_calibration.yaml, which the relevance threshold was
+# chosen on: a threshold must not be tested on the questions it was tuned on.
+#
+# Every question is asked with one of the fictional letters open, because the chat always
+# has a letter. `language` is the language of the question and of the answer.
+#
+# guidance: the letter does not answer it, a page in app/knowledge/sources.yaml does.
+#   `sources` lists every page that answers it, in either language, and any of them counts.
+#   The pages were chosen by reading the stored text (by URL and by word), never from what
+#   the search returned, so the answers do not favour any of the searches being compared.
+# letter: the letter itself answers it.
+# refuse: neither the letter nor any page answers it. Some are unrelated, some are public
+#   services that no page covers, and some ask the letter for something it does not say.
+
+guidance:
+  - question: My neighbour is abroad. Can I pay the vehicle tax on their car for them?
+    language: en
+    letter: traficom_vehicle_tax
+    sources:
+      - https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/check-and-pay-vehicle-tax
+      - https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/tarkista-ja-maksa-ajoneuvovero
+
+  - question: Is there any vehicle tax on an electric car?
+    language: en
+    letter: traficom_vehicle_tax
+    sources:
+      - https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/vehicle-tax-amount
+      - https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/ajoneuvoveron-maara
+
+  - question: The vehicle tax bill for my other car never came. Where could it be?
+    language: en
+    letter: traficom_vehicle_tax
+    sources:
+      - https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/vehicle-tax-bill-delivery-methods
+      - https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/ajoneuvoverolipun-toimitustavat
+
+  - question: What happens to my tax payment arrangement if I miss a payment?
+    language: en
+    letter: vero_tax_decision
+    sources:
+      - https://www.vero.fi/en/individuals/payments/financial-difficulties/payment-arrangement/
+      - https://www.vero.fi/henkiloasiakkaat/maksaminen/maksuvaikeudet/maksujarjestely/
+
+  - question: I work for two companies. Does each of them need its own tax card?
+    language: en
+    letter: vero_information_request
+    sources:
+      - https://infofinland.fi/en/work-and-enterprise/taxation/tax-card
+      - https://infofinland.fi/fi/work-and-enterprise/taxation/tax-card
+
+  - question: What will Kela do if I never pay the money back?
+    language: en
+    letter: kela_overpayment_hearing
+    sources:
+      - https://www.kela.fi/recovery-of-overpayments
+      - https://www.kela.fi/perinta
+
+  - question: I think Kela has made a mistake in its decision. Will it correct it?
+    language: en
+    letter: kela_housing_allowance_decision
+    sources:
+      - https://www.kela.fi/decision
+      - https://www.kela.fi/paatos
+
+  - question: How often does Kela check my housing allowance if nothing has changed?
+    language: en
+    letter: kela_housing_allowance_decision
+    sources:
+      - https://www.kela.fi/general-housing-allowance
+      - https://www.kela.fi/yleinen-asumistuki
+
+  - question: I run my own small business. Can I get sickness allowance?
+    language: en
+    letter: kela_information_request
+    sources:
+      - https://www.kela.fi/sickness-allowance
+      - https://www.kela.fi/sairauspaivaraha
+
+  - question: How long do I have to apply for child benefit?
+    language: en
+    letter: kela_information_request
+    sources:
+      - https://www.kela.fi/child-benefit
+      - https://www.kela.fi/lapsilisa
+
+  - question: Will Migri listen to me before it takes away my residence permit?
+    language: en
+    letter: migri_residence_permit_decision
+    sources:
+      - https://migri.fi/en/cancellation-of-a-permit
+      - https://migri.fi/luvan-peruuttaminen
+
+  - question: If I apply for my next permit online, do I still have to go to a service point?
+    language: en
+    letter: migri_residence_permit_decision
+    sources:
+      - https://migri.fi/en/extended-permit
+      - https://migri.fi/jatkolupa
+      - https://infofinland.fi/en/moving-to-finland/non-eu-citizens/residence-permit-extension
+      - https://infofinland.fi/fi/moving-to-finland/non-eu-citizens/residence-permit-extension
+
+  - question: How long does a temporary address stay registered?
+    language: en
+    letter: migri_identification_request
+    sources:
+      - https://infofinland.fi/en/moving-to-finland/registering-as-a-resident
+
+  - question: The rent is too high now. How much notice must I give if I move out?
+    language: en
+    letter: landlord_rent_increase
+    sources:
+      - https://infofinland.fi/en/housing/rental-home/tenancy-agreement
+
+  - question: How large a deposit can a landlord ask for?
+    language: en
+    letter: landlord_rent_increase
+    sources:
+      - https://infofinland.fi/en/housing/rental-home/tenancy-agreement
+
+  - question: Mitä tapahtuu, jos en ehdi lähettää pyydettyjä papereita Migrille ajoissa?
+    language: fi
+    letter: migri_additional_information
+    sources:
+      - https://migri.fi/taydennyspyyntoon-vastaaminen
+      - https://migri.fi/en/answering-a-request-for-additional-information
+
+  - question: Milloin oleskelulupapäätös on lopullinen, jos en valita siitä?
+    language: fi
+    letter: migri_residence_permit_decision
+    sources:
+      - https://migri.fi/muutoksenhaku
+      - https://migri.fi/en/appealing-a-decision
+
+  - question: Maksetaanko veronpalautus minulle, jos minulla on maksujärjestely?
+    language: fi
+    letter: vero_tax_decision
+    sources:
+      - https://www.vero.fi/henkiloasiakkaat/maksaminen/maksuvaikeudet/maksujarjestely/
+      - https://www.vero.fi/en/individuals/payments/financial-difficulties/payment-arrangement/
+
+  - question: Montako kertaa vuodessa saan muuttaa verokorttiani?
+    language: fi
+    letter: vero_tax_decision
+    sources:
+      - https://www.vero.fi/henkiloasiakkaat/verokortti-ja-veroilmoitus/verokortti/
+      - https://www.vero.fi/en/individuals/tax-cards-and-tax-returns/tax_card/
+
+  - question: Voiko Kela jättää velan kokonaan perimättä?
+    language: fi
+    letter: kela_overpayment_hearing
+    sources:
+      - https://www.kela.fi/perinta
+      - https://www.kela.fi/recovery-of-overpayments
+
+  - question: Vaihdoin pankkia. Miten kerron Kelalle uuden tilinumeroni?
+    language: fi
+    letter: kela_housing_allowance_decision
+    sources:
+      - https://www.kela.fi/nain-ilmoitat-muutoksista
+      - https://www.kela.fi/how-to-report-changes
+
+  - question: Miten ilmoitan Kelaan, että muutan ulkomaille ja saan asumistukea?
+    language: fi
+    letter: kela_housing_allowance_decision
+    sources:
+      - https://www.kela.fi/yleinen-asumistuki
+      - https://www.kela.fi/general-housing-allowance
+
+  - question: Miksi ajoneuvoverolippu tuli Suomi.fi-viesteihin eikä postissa?
+    language: fi
+    letter: traficom_vehicle_tax
+    sources:
+      - https://www.traficom.fi/fi/autoilijat/ajoneuvon-verotus/ajoneuvoverolipun-toimitustavat
+      - https://www.traficom.fi/en/drivers-and-vehicles/vehicle-taxation/vehicle-tax-bill-delivery-methods
+
+  - question: Kuinka paljon aikaisemmin vuokralaiselle pitää kertoa isosta remontista?
+    language: fi
+    letter: landlord_rent_increase
+    sources:
+      - https://infofinland.fi/fi/housing/rights-and-obligations-of-occupants
+      - https://infofinland.fi/en/housing/rights-and-obligations-of-occupants
+
+letter:
+  - question: How much is the second instalment, and when is it due?
+    language: en
+    letter: vero_tax_decision
+
+  - question: What happens if I do not answer them?
+    language: en
+    letter: kela_overpayment_hearing
+
+  - question: What do I need to take with me?
+    language: en
+    letter: migri_identification_request
+
+  - question: When does my rent go up, and to how much?
+    language: en
+    letter: landlord_rent_increase
+
+  - question: What can I do if I think the bill is wrong?
+    language: en
+    letter: debt_collection_letter
+
+  - question: What are they asking me to send?
+    language: en
+    letter: kela_swedish_request
+
+  - question: Mihin mennessä minun pitää kertoa, otanko paikan vastaan?
+    language: fi
+    letter: municipality_daycare_decision
+
+  - question: Milloin rahat tulevat tililleni?
+    language: fi
+    letter: vero_tax_refund
+
+refuse:
+  # Unrelated to official letters.
+  - question: How do I get a red wine stain out of a carpet?
+    language: en
+    letter: vero_tax_refund
+
+  - question: Which film should I watch tonight?
+    language: en
+    letter: municipality_daycare_decision
+
+  - question: Miten opetan koiran istumaan?
+    language: fi
+    letter: landlord_rent_increase
+
+  # Public services that no page in the knowledge base covers.
+  - question: How do I get a fishing licence?
+    language: en
+    letter: traficom_vehicle_tax
+
+  - question: How do I book a dentist appointment in public health care?
+    language: en
+    letter: kela_information_request
+
+  - question: How do I vote in the municipal elections?
+    language: en
+    letter: migri_residence_permit_decision
+
+  - question: Miten varaan ajan siviilivihkimiseen?
+    language: fi
+    letter: migri_additional_information
+
+  - question: Milloin pitää vaihtaa talvirenkaat?
+    language: fi
+    letter: traficom_vehicle_tax
+
+  # About the letter, but it does not say.
+  - question: How many days will the pipe renovation take?
+    language: en
+    letter: housing_company_notice
+
+  - question: What are the opening hours of the day-care centre?
+    language: en
+    letter: municipality_daycare_decision
+
+  - question: Which electricity meter reading is the bill based on?
+    language: en
+    letter: debt_collection_letter
+
+  - question: Kuka käsittelijä teki päätöksen?
+    language: fi
+    letter: vero_tax_decision

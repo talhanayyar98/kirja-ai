@@ -1,0 +1,44 @@
+{
+  "_note": "Gold data for the FICTIONAL letter of the same name. pii and must_keep: what redaction must hide and keep. expected: what the analysis should extract; see eval/gold.py. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Maija Meikäläinen"
+    ],
+    "HETU": [
+      "050688-9425"
+    ],
+    "ADDRESS": [
+      "Mallikatu 11 D 40\n33200 Tampere"
+    ]
+  },
+  "must_keep": [
+    "Maahanmuuttovirasto",
+    "3.9.2027",
+    "2.9.2029"
+  ],
+  "expected": {
+    "deadlines": [
+      {
+        "date": "2029-09-02",
+        "quote": "Lupa on voimassa 3.9.2027 - 2.9.2029.",
+        "optional": true
+      }
+    ],
+    "amounts": [],
+    "reference_numbers": [],
+    "actions": [
+      {
+        "quotes": [
+          "Hae uutta lupaa ennen kuin nykyinen lupasi päättyy.",
+          "Lupa on voimassa 3.9.2027 - 2.9.2029."
+        ]
+      },
+      {
+        "quotes": [
+          "Jos haluat valittaa päätöksestä, tee valitus 30 päivän kuluessa päätöksen tiedoksisaannista."
+        ],
+        "optional": true
+      }
+    ]
+  }
+}

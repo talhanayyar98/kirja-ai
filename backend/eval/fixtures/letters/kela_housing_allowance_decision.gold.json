@@ -1,0 +1,47 @@
+{
+  "_note": "Gold data for the FICTIONAL letter of the same name. pii and must_keep: what redaction must hide and keep. expected: what the analysis should extract; see eval/gold.py. All people, codes and numbers are invented.",
+  "pii": {
+    "NAME": [
+      "Matti Meikäläinen"
+    ],
+    "HETU": [
+      "120292-9314"
+    ],
+    "ADDRESS": [
+      "Mallitie 22 A 5\n00200 Helsinki"
+    ]
+  },
+  "must_keep": [
+    "Kela",
+    "312,00",
+    "28.6.2027"
+  ],
+  "expected": {
+    "deadlines": [
+      {
+        "date": "2027-06-28",
+        "quote": "voit valittaa siitä viimeistään 28.6.2027.",
+        "optional": true
+      }
+    ],
+    "amounts": [
+      {
+        "value": "312.00"
+      }
+    ],
+    "reference_numbers": [],
+    "actions": [
+      {
+        "quotes": [
+          "Ilmoita Kelaan, jos tulosi tai asumismenosi muuttuvat."
+        ]
+      },
+      {
+        "quotes": [
+          "voit valittaa siitä viimeistään 28.6.2027."
+        ],
+        "optional": true
+      }
+    ]
+  }
+}

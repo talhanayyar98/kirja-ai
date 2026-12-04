@@ -1,5 +1,6 @@
 """Measures how similar true and false quotes are to the letter text, to choose the
-grounding threshold (GROUNDING_MIN_SIMILARITY).
+grounding threshold (GROUNDING_MIN_SIMILARITY), and how confident OCR is in each kind of
+image, to choose the low-confidence threshold (OCR_LOW_CONFIDENCE_THRESHOLD).
 
 Run from backend/:
     uv run python -m eval.measure_grounding_threshold
@@ -19,11 +20,14 @@ fixture letters:
 Scores are rapidfuzz partial_ratio (0-100) on whitespace-normalised text, the same as
 grounding.find_in_letter, and 100 for an exact match. Only lines of three or more words
 count: a quote is a sentence or a line, not a single word. Results are recorded by hand
-in docs/ARCHITECTURE.md (ADR-019).
+in docs/ARCHITECTURE.md (ADR-009, ADR-019).
+
+The scans and photos of every letter are rendered into a temporary folder first.
 """
 
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from rapidfuzz import fuzz
 
@@ -31,14 +35,10 @@ from app.config import Settings
 from app.extraction.grounding import normalise_whitespace
 from app.intake.text_extraction import extract_text
 from app.privacy.redactor import Redactor
+from app.schemas.letter import ExtractedText
+from eval.fixtures.generate_letters import render_letter
+from eval.gold import LETTERS_DIR, letter_names
 
-LETTERS_DIR = Path(__file__).parent / "fixtures" / "letters"
-LETTER_NAMES = (
-    "housing_company_notice",
-    "kela_information_request",
-    "migri_additional_information",
-    "vero_payment_reminder",
-)
 OCR_VARIANTS = {
     "clean scan (PNG)": ".png",
     "scanned PDF": "_scanned.pdf",
@@ -58,18 +58,27 @@ class ScoredQuote:
     score: float
 
 
-def read_redacted(file_path: Path, redactor: Redactor) -> str:
-    """The redacted, whitespace-normalised text of one fixture file, as the pipeline makes it."""
+def extract(file_path: Path) -> ExtractedText:
+    """The text of one fixture file, with the app's default settings."""
     defaults = Settings.model_fields
-    extracted = extract_text(
+    return extract_text(
         file_path.read_bytes(),
         max_upload_bytes=defaults["max_upload_bytes"].default,
         max_pdf_pages=defaults["max_pdf_pages"].default,
         ocr_timeout_seconds=defaults["ocr_timeout_seconds"].default,
         low_confidence_threshold=defaults["ocr_low_confidence_threshold"].default,
     )
+
+
+def redact(extracted: ExtractedText, redactor: Redactor) -> str:
+    """The redacted text of all pages, joined as the pipeline joins them."""
     redacted = redactor.redact_pages([page.text for page in extracted.pages])
     return "\n\n".join(redacted.pages)
+
+
+def read_redacted(file_path: Path, redactor: Redactor) -> str:
+    """The redacted text of one fixture file, as the pipeline makes it."""
+    return redact(extract(file_path), redactor)
 
 
 def quote_lines(exact_text: str) -> list[str]:
@@ -150,20 +159,31 @@ def print_false_report(scored: list[ScoredQuote]) -> None:
         print(f"  {item.score:5.1f}  in {item.searched_in}: {item.quote}")
 
 
+def print_confidence_report(confidences: dict[str, list[float]]) -> None:
+    """The lowest and highest mean OCR confidence per variant."""
+    print("OCR confidence per letter (0-100)")
+    print("Variant | Letters | Lowest | Highest")
+    for variant, values in confidences.items():
+        print(f"{variant} | {len(values)} | {min(values):.1f} | {max(values):.1f}")
+    print()
+
+
 def main() -> None:
-    """Read every fixture, score the quotes, print the report."""
+    """Render and read every letter, score the quotes, print the report."""
     redactor = Redactor.with_spacy_names()
-    exact = {
-        letter: read_redacted(LETTERS_DIR / f"{letter}_text_layer.pdf", redactor)
-        for letter in LETTER_NAMES
-    }
-    ocr = {
-        (letter, variant): normalise_whitespace(
-            read_redacted(LETTERS_DIR / f"{letter}{suffix}", redactor)
-        )
-        for letter in LETTER_NAMES
-        for variant, suffix in OCR_VARIANTS.items()
-    }
+    exact: dict[str, str] = {}
+    ocr: dict[tuple[str, str], str] = {}
+    confidences: dict[str, list[float]] = {variant: [] for variant in OCR_VARIANTS}
+    with TemporaryDirectory() as folder:
+        for letter in letter_names():
+            render_letter(LETTERS_DIR / f"{letter}.txt", Path(folder), with_photos=True)
+            exact[letter] = read_redacted(Path(folder) / f"{letter}_text_layer.pdf", redactor)
+            for variant, suffix in OCR_VARIANTS.items():
+                extracted = extract(Path(folder) / f"{letter}{suffix}")
+                ocr[letter, variant] = normalise_whitespace(redact(extracted, redactor))
+                # 0 when nothing was recognised at all, the worst case of low confidence.
+                confidences[variant].append(extracted.ocr_confidence or 0.0)
+    print_confidence_report(confidences)
     print_true_report(score_true_quotes(exact, ocr))
     print_false_report(score_false_quotes(exact, ocr))
 
