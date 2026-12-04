@@ -6,7 +6,7 @@ of a letter and get a plain-language explanation, the deadlines, amounts and req
 actions (each linked to the sentence it came from), and a chat that answers only from
 the letter and public agency guidance, with citations.
 
-> **Status: Phase 6 (actions).** The backend turns an uploaded PDF, PNG
+> **Status: Phase 7 (frontend).** The backend turns an uploaded PDF, PNG
 > or JPEG into text, replaces personal data with placeholders, and has an LLM extract the
 > deadlines, amounts, reference numbers and required actions from the redacted text.
 > Every item is then checked against the letter: its quote must be found in the text, and
@@ -18,7 +18,9 @@ the letter and public agency guidance, with citations.
 > `POST /actions/ics` turns the verified deadlines into a calendar file with reminders,
 > and `POST /actions/reply-draft` drafts a reply or next-step checklist in Finnish and the
 > user's language, checked so that it holds no number the letter does not.
-> There is no upload or chat page yet. The build plan is in
+> The web app has an upload page and a results page: summary, deadlines, actions and amounts
+> (each linked to its place in the letter), the calendar file, the reply draft and the chat.
+> No answer from the real LLM has been checked yet: that needs a working API key. The build plan is in
 > [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below claims more than what runs.
 
 Not legal or financial advice. Always check with the agency.
@@ -51,6 +53,9 @@ docker compose up --build   # same as: make dev
 All three services listen on 127.0.0.1 only.
 
 ### Try it
+
+Open http://localhost:3000 and upload one of the fictional letters in
+`backend/eval/fixtures/letters/`, or call the API directly:
 
 ```sh
 curl -F "file=@backend/eval/fixtures/letters/vero_payment_reminder.png" \
@@ -199,7 +204,7 @@ npm run dev
 | Command          | What it does                                                       |
 | ---------------- | ------------------------------------------------------------------ |
 | `make dev`       | Build and start db, backend and frontend with Docker Compose       |
-| `make test`      | Run the backend tests (pytest; needs Tesseract with Finnish data). The LLM, the embedding model and the web are faked |
+| `make test`      | Run the backend tests (pytest; needs Tesseract with Finnish data; the LLM, the embedding model and the web are faked) and the frontend tests (Node's test runner) |
 | `make lint`      | ruff, ruff format check and mypy; ESLint, Prettier check and `tsc` |
 | `make format`    | Auto-format both apps                                              |
 | `make gen-types` | Regenerate the frontend's API types from the backend's OpenAPI schema |

@@ -5,7 +5,15 @@
  * hidden from the AI, and repeats the backend's warnings (such as low OCR confidence),
  * because they tell the user how far to trust everything below.
  */
-import type { AnalyzeLetterResponse, OutputLanguage, PiiType } from "@/lib/api-client";
+import { RestoredText } from "@/components/common/RestoredText";
+import { Section } from "@/components/common/Section";
+import type {
+  AnalyzeLetterResponse,
+  LetterAnalysis,
+  OutputLanguage,
+  PiiType,
+  Redaction,
+} from "@/lib/api-client";
 
 // Singular and plural, for "1 name" and "2 names". A Record, so a new PiiType in the
 // backend breaks the type check here until it has a label.
@@ -24,24 +32,18 @@ type SummaryCardProps = {
 };
 
 export function SummaryCard({ response, outputLanguage }: SummaryCardProps) {
-  const { analysis } = response;
+  const { analysis, redactions } = response;
   return (
-    <section
-      aria-labelledby="summary-heading"
-      className="flex flex-col gap-4 rounded-lg border border-neutral-300 p-5 dark:border-neutral-700"
-    >
-      <h2 id="summary-heading" className="text-xl font-semibold">
-        Summary
-      </h2>
+    <Section title="Summary">
       {analysis === null ? (
         <p>There is no summary, because no text was found in the file.</p>
       ) : (
         <>
-          <SenderLine sender={analysis.sender} letterType={analysis.letter_type} />
+          <SenderLine analysis={analysis} redactions={redactions} />
           {/* The summary is written in the chosen language. lang lets screen readers
               pronounce it correctly; dir="auto" lays out Arabic right to left. */}
           <p lang={outputLanguage} dir="auto" className="text-lg">
-            {analysis.summary}
+            <RestoredText text={analysis.summary} redactions={redactions} />
           </p>
         </>
       )}
@@ -52,19 +54,24 @@ export function SummaryCard({ response, outputLanguage }: SummaryCardProps) {
         <dt className="font-medium">Hidden from the AI</dt>
         <dd>{describeRedactions(response.redaction_counts)}</dd>
       </dl>
-    </section>
+    </Section>
   );
 }
 
-function SenderLine({ sender, letterType }: { sender: string | null; letterType: string | null }) {
+type SenderLineProps = {
+  analysis: LetterAnalysis;
+  redactions: Redaction[];
+};
+
+function SenderLine({ analysis, redactions }: SenderLineProps) {
   // Each part is shown only if the letter stated it; nothing is guessed.
-  const parts = [sender, letterType].filter((part): part is string => part !== null);
+  const parts = [analysis.sender, analysis.letter_type].filter((part) => part !== null);
   if (parts.length === 0) {
     return null;
   }
   return (
     <p dir="auto" className="text-neutral-700 dark:text-neutral-300">
-      {parts.join(" · ")}
+      <RestoredText text={parts.join(" · ")} redactions={redactions} />
     </p>
   );
 }

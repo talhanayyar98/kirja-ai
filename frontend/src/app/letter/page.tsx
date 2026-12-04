@@ -6,30 +6,33 @@
  * A client component because the analysis exists only in this tab's memory
  * (lib/letter-store.ts, ADR-035): the server has nothing to render. Opening or reloading
  * the page without a letter therefore shows a way back to the upload page.
- *
- * So far it shows the summary card; the other sections are built later in Phase 7.
  */
 import Link from "next/link";
+import { useState } from "react";
 
+import { ChatPanel } from "@/components/chat/ChatPanel";
+import { ActionChecklist } from "@/components/letter/ActionChecklist";
+import { AmountList } from "@/components/letter/AmountList";
+import { DeadlineList } from "@/components/letter/DeadlineList";
+import { LetterTextViewer, type LetterHighlight } from "@/components/letter/LetterTextViewer";
+import { ReplyDraftPanel } from "@/components/letter/ReplyDraftPanel";
+import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import { SummaryCard } from "@/components/letter/SummaryCard";
-import { useCurrentLetter } from "@/lib/letter-store";
+import { UncertaintyList } from "@/components/letter/UncertaintyList";
+import { useCurrentLetter, type CurrentLetter } from "@/lib/letter-store";
 
 export default function LetterPage() {
   const letter = useCurrentLetter();
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-12">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-12">
       <header className="flex flex-wrap items-baseline justify-between gap-4">
         <h1 className="text-3xl font-semibold">Your letter</h1>
         <Link href="/" className="text-blue-700 underline dark:text-blue-400">
           Analyse another letter
         </Link>
       </header>
-      {letter === null ? (
-        <NoLetter />
-      ) : (
-        <SummaryCard response={letter.response} outputLanguage={letter.outputLanguage} />
-      )}
+      {letter === null ? <NoLetter /> : <LetterResults letter={letter} />}
     </main>
   );
 }
@@ -43,5 +46,59 @@ function NoLetter() {
         opening it in a new tab clears it. Upload the letter again to see its analysis.
       </p>
     </section>
+  );
+}
+
+function LetterResults({ letter }: { letter: CurrentLetter }) {
+  const { response, outputLanguage } = letter;
+  const { analysis, redactions, redacted_text: letterText } = response;
+  const [highlight, setHighlight] = useState<LetterHighlight | null>(null);
+
+  const showInLetter: ShowInLetter = (target, trigger) => setHighlight({ target, trigger });
+
+  return (
+    // One column on a phone. On a wide screen the letter stays in view in a second column,
+    // so a highlighted quote can be read next to the item it belongs to.
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-6">
+        <SummaryCard response={response} outputLanguage={outputLanguage} />
+        {analysis !== null && (
+          <>
+            <DeadlineList
+              analysis={analysis}
+              redactions={redactions}
+              outputLanguage={outputLanguage}
+              onShowInLetter={showInLetter}
+            />
+            <ActionChecklist
+              analysis={analysis}
+              redactions={redactions}
+              outputLanguage={outputLanguage}
+              onShowInLetter={showInLetter}
+            />
+            <AmountList
+              analysis={analysis}
+              redactions={redactions}
+              outputLanguage={outputLanguage}
+              onShowInLetter={showInLetter}
+            />
+            <UncertaintyList uncertainties={analysis.uncertainties} redactions={redactions} />
+            <ReplyDraftPanel
+              redactedText={letterText}
+              analysis={analysis}
+              redactions={redactions}
+              outputLanguage={outputLanguage}
+            />
+          </>
+        )}
+        <ChatPanel letter={letter} onShowInLetter={showInLetter} />
+      </div>
+      {letterText !== "" && (
+        // tabIndex makes the column scrollable with the keyboard when the letter is long.
+        <div tabIndex={0} className="min-w-0 lg:sticky lg:top-6 lg:max-h-[95vh] lg:overflow-y-auto">
+          <LetterTextViewer text={letterText} redactions={redactions} highlight={highlight} />
+        </div>
+      )}
+    </div>
   );
 }

@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from "react";
 
-import { getHealth, type HealthResponse } from "@/lib/api-client";
+import { errorMessage, getHealth, type HealthResponse } from "@/lib/api-client";
 
 type HealthState =
   | { kind: "checking" }
@@ -27,7 +27,7 @@ export function HealthStatus() {
         if (controller.signal.aborted) {
           return;
         }
-        setState({ kind: "unreachable", message: describeError(error) });
+        setState({ kind: "unreachable", message: errorMessage(error) });
       });
     return () => controller.abort();
   }, []);
@@ -74,8 +74,4 @@ function StatusBadge({ healthy, label }: { healthy: boolean; label: string }) {
   return (
     <span className={`rounded border px-2 py-0.5 text-sm font-medium ${colours}`}>{label}</span>
   );
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : "Unknown error.";
 }

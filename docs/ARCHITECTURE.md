@@ -405,8 +405,8 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   to analyse), and the `no_text_found` warning tells the user why.
 - **Unverified items** become entries in `uncertainties`, as the spec says, after the
   model's own entries. They are written in English by the backend, whatever the output
-  language; a structured "couldn't confirm" list would let the UI translate them. Revisit
-  in Phase 7. Every `SourceQuote` in a response therefore has `verified: true`; the field
+  language. The frontend's own texts are in English too (Phase 7), so a structured list
+  that the UI could translate would change nothing until the UI is translated. Every `SourceQuote` in a response therefore has `verified: true`; the field
   states that guarantee in the contract.
 - **Output language:** a form field `output_language` (ISO 639-1: en, fi, sv, uk, ru,
   et, ar; default en). The model is given the language's name in the user message, so the
@@ -757,7 +757,7 @@ Each entry is short on purpose: the context, the decision, and what it costs.
 - **Placeholders:** the backend writes the text it is sent. With the redacted analysis,
   the calendar shows `[IBAN_1]` where the account number is. The browser can put the
   original values back before sending, since nothing here leaves the server and nothing
-  is logged; whether it should is a Phase 7 decision.
+  is logged; the browser does so only if the user asks for it (ADR-036).
 - **Verified:** the tests read the file back with icalendar's parser (dates, trigger,
   text with commas and semicolons, the alarm falling on 12 March at 09:00 for a 15 March
   deadline). **Not yet verified:** importing it into Google Calendar or Apple Calendar,
@@ -822,3 +822,36 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   for one value with one writer. The module and the hook are the whole mechanism.
 - **Consequences:** reloading `/letter` shows an empty state with a link back to the
   upload page; the letter must be analysed again (another LLM call).
+
+### ADR-036: The browser puts the real values back, except in the calendar file
+
+- **Context:** everything that comes from the LLM contains placeholders. The user should
+  see the real values, and also see which values the AI never received.
+- **Decision:** `lib/placeholders.ts` is the only code that resolves placeholders, and
+  `RestoredText` marks each restored value "hidden from AI". Requests to the backend
+  always carry the texts as they were returned, with placeholders.
+- **The calendar file is the exception the user can choose.** Calendars usually sync to a
+  cloud service, so the file keeps placeholders such as `[IBAN_1]` unless the user ticks
+  a box, which is only shown when the file would contain any.
+- **Chat placeholders:** each answer brings the placeholders created for its question. An
+  answer can also repeat one from an earlier answer, so the page resolves an answer with
+  the letter's mapping plus all answers' up to that one, newest first. That is safe
+  because the backend numbers new placeholders after the highest number in the texts it
+  was sent (ADR-032).
+- **Consequences:** importing the calendar file once with and once without the real
+  values gives two events per deadline, because the event's UID includes its text.
+
+### ADR-037: "Show in letter" searches the redacted text, when the user asks
+
+- **Decision:** source quotes and cited line numbers refer to `redacted_text`, so
+  `lib/letter-text.ts` looks them up there, before the real values are put back. A quote's
+  words may be separated by any whitespace, because the backend collapses it. Lines are
+  counted as the backend counts them (non-empty lines, from 1).
+- **On click, not on hover:** hovering does not exist on a touch screen or a keyboard.
+  Focus moves to the highlighted text, so a screen reader reads it out, and a button
+  leads back to the item.
+- **Verified** in Chrome with the whole stack running and the Anthropic API replaced by a
+  local stub with fixed answers (there was no API key): upload, analysis, highlighting,
+  both calendar files, the reply draft, and answered and refused questions. axe-core found
+  no accessibility violations on either page, in light and dark mode.
+- **Consequences:** a quote that occurs twice is highlighted at its first place.
