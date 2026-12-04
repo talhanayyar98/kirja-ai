@@ -71,6 +71,14 @@ def test_iban_look_alikes_are_ignored(text: str) -> None:
     assert detect_ibans(text) == []
 
 
+def test_iban_is_found_when_ocr_reads_fi_as_fl() -> None:
+    assert _found(detect_ibans("Tilinumero Fl49 5000 9420 0287 30")) == ["Fl49 5000 9420 0287 30"]
+
+
+def test_the_fl_misreading_still_needs_a_valid_checksum() -> None:
+    assert detect_ibans("Tilinumero Fl49 5000 9420 0287 31") == []
+
+
 # --- Email ----------------------------------------------------------------------------
 
 
@@ -137,6 +145,12 @@ def test_two_line_address_is_found(address: str) -> None:
     text = f"Matti Meikäläinen\n{address}\n\nHyvä vastaanottaja,"
 
     assert _found(detect_postal_addresses(text)) == [address]
+
+
+def test_address_is_found_when_ocr_joins_staircase_and_apartment() -> None:
+    text = "Mallikatu 2 A1\n00100 Helsinki"
+
+    assert _found(detect_postal_addresses(text)) == [text]
 
 
 def test_address_split_by_a_blank_line_is_found() -> None:

@@ -186,6 +186,13 @@ residents. It needs about 76 MB more memory than `md` (306 vs 230 MB peak, measu
   tagged as a name, and the street name "Aleksis Kiven [katu]" was tagged as a person.
   These hide harmless words; that is the safer direction of error.
 
+**Phase 8, on all 16 fixture letters** (same model, 19 name occurrences, many of them the
+same three fictional names): 13 fully covered, 5 partly, 1 missed. New false positives:
+the Swedish "till oss" ("to us"), "Sinulle" ("to you") at the start of a sentence, and, in
+one text-layer PDF, the case number "2027/45871". The last one matters: the user needs case
+numbers, and the analysis cannot list one it never saw. Not fixed, because dropping every
+detection that contains a digit could expose a name the model had joined to a number.
+
 **Verdict:** useful but not reliable enough to be the only protection for names. It is
 kept, as the spec asks, and its limits are stated here. The sample is small (44 names),
 so the percentages are rough.
@@ -204,7 +211,8 @@ shown in the redacted text.
   numbers and reference numbers from being redacted by mistake; the trade-off is
   deliberate. Low-confidence pages are flagged with a warning. Measured example: on the
   deliberately degraded photo of the housing company letter, OCR read the IBAN as
-  "FI4Y …", which is not redacted.
+  "FI4Y …", which is not redacted. One misreading is corrected before the checksum: "Fl49"
+  (lowercase L) for "FI49", found on a clean scan in Phase 8.
 - **OCR damage defeats the email pattern too.** Found while measuring the grounding
   threshold (Phase 3): on the *scanned PDF* of the fictional housing company letter, a
   clean 300 DPI scan with no low-confidence warning, Tesseract read the "@" of
