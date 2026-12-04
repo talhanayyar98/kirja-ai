@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import actions, chat, health, letters
 from app.api.body_size_limit import BodySizeLimitMiddleware
 from app.api.dependencies import get_embedder, get_redactor
+from app.api.request_log import RequestLogMiddleware
 from app.config import get_settings
 from app.logging_setup import configure_logging
 
@@ -49,10 +50,15 @@ def create_app() -> FastAPI:
     )
     # Middleware added later wraps middleware added earlier, so CORS (added last) is the
     # outermost layer: even a 413 from the size limit carries CORS headers, and the
-    # browser can show its message.
+    # browser can show its message. The request log comes next, so it sees those refusals.
     app.add_middleware(
         BodySizeLimitMiddleware,
         max_body_bytes=settings.max_upload_bytes + MULTIPART_OVERHEAD_BYTES,
+    )
+    app.add_middleware(
+        RequestLogMiddleware,
+        input_price_usd=settings.llm_input_price_usd,
+        output_price_usd=settings.llm_output_price_usd,
     )
     # Only the configured frontend origins may call the API from a browser, and only
     # with the methods and headers the frontend actually uses.

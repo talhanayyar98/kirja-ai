@@ -21,8 +21,8 @@ def get_database_status(settings: Annotated[Settings, Depends(get_settings)]) ->
 
 
 # Always HTTP 200, with the state in the body. The request itself succeeded, and the
-# frontend can then show *which* part is down. A load balancer's readiness probe would
-# want a 503 instead; that is a Phase 9 deployment concern.
+# frontend can then show *which* part is down. A monitor must therefore read the body, not
+# only the status code (docs/DEPLOYMENT.md).
 # A plain `def` (not `async def`): FastAPI runs it in a worker thread, so the blocking
 # psycopg call does not stall the event loop.
 @router.get("/health", operation_id="getHealth")

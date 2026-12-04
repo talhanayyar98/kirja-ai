@@ -1,14 +1,16 @@
 """Structured JSON logging for the backend.
 
-Why JSON: one log line is one machine-parseable object, so later phases can attach request
-IDs, latency and token counts as fields, and tests can assert on log content (Phase 2
-verifies that no raw personal data ever reaches the logs).
+Why JSON: one log line is one machine-parseable object, so latency, token counts and other
+measurements are fields, and tests can assert on log content (such as that no raw personal
+data ever reaches the logs). Every line written while a request is handled carries its ID.
 """
 
 import json
 import logging
 import sys
 from datetime import UTC, datetime
+
+from app.request_context import current_request
 
 # Attributes every LogRecord has by default. Anything else on a record was passed via
 # `extra=` and is emitted as its own JSON field.
@@ -19,7 +21,11 @@ _STANDARD_RECORD_ATTRIBUTES = frozenset(vars(logging.makeLogRecord({}))) | {
     "color_message",
 }
 
-_UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+_UVICORN_LOGGERS = ("uvicorn", "uvicorn.error")
+
+# Writes the client's IP address, which is personal data, on every line. api/request_log.py
+# logs the same requests without it, so this logger is silenced.
+_UVICORN_ACCESS_LOGGER = "uvicorn.access"
 
 # The Anthropic SDK logs every request's full options, including the message bodies (the
 # letter text), at DEBUG level (checked in anthropic 2.12.0, _base_client.py). Its logger
@@ -39,6 +45,9 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
+        request = current_request.get()
+        if request is not None:
+            payload["request_id"] = request.request_id
         payload.update(_extra_fields(record))
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
@@ -69,6 +78,12 @@ def configure_logging(level: str) -> None:
         uvicorn_logger = logging.getLogger(logger_name)
         uvicorn_logger.handlers = []
         uvicorn_logger.propagate = True
+
+    # uvicorn checks whether this logger has any handler, its own or inherited, and writes
+    # no access lines if it has none.
+    access_logger = logging.getLogger(_UVICORN_ACCESS_LOGGER)
+    access_logger.handlers = []
+    access_logger.propagate = False
 
     # Set explicitly (not left to inherit the root level), which also overrides the
     # SDK's own ANTHROPIC_LOG environment variable: this runs after the SDK is imported.

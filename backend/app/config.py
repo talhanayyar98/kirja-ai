@@ -130,6 +130,15 @@ class Settings(BaseSettings):
     # that day). 3 is the spec's default; 0 means on the day of the deadline itself.
     ics_reminder_days_before: int = Field(default=3, ge=0, le=60)
 
+    # --- Hardening (Phase 9) ---
+
+    # LLM prices in USD per million tokens, for the cost estimate in the request log.
+    # UPDATE THESE BY HAND when LLM_MODEL or the provider's prices change; nothing checks
+    # them. The defaults are Claude Opus 5.5's, read on 2026-12-04 from
+    # https://platform.claude.com/docs/en/about-claude/pricing
+    llm_input_price_usd: float = Field(default=4.0, ge=0)
+    llm_output_price_usd: float = Field(default=20.0, ge=0)
+
     @model_validator(mode="after")
     def overlap_is_smaller_than_chunk(self) -> Self:
         """Reject an overlap that would leave no room for new text in a chunk."""
