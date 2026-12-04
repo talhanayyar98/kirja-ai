@@ -1,233 +1,150 @@
 # Kirje
 
-Kirje (Finnish for "letter") will help people living in Finland understand official
-letters from agencies such as Vero, Kela, Migri and Traficom. You upload a photo or PDF
-of a letter and get a plain-language explanation, the deadlines, amounts and required
-actions (each linked to the sentence it came from), and a chat that answers only from
-the letter and public agency guidance, with citations.
+Official letters in Finland are written in formal Finnish, and they come with deadlines. If you
+do not read Finnish well, it is easy to miss what a letter from Vero, Kela, Migri or
+Traficom asks you to do, and by when.
 
-> **Status: Phase 8 (evaluation).** The backend turns an uploaded PDF, PNG
-> or JPEG into text, replaces personal data with placeholders, and has an LLM extract the
-> deadlines, amounts, reference numbers and required actions from the redacted text.
-> Every item is then checked against the letter: its quote must be found in the text, and
-> dates and amounts are read from the letter itself. Items that cannot be confirmed are
-> listed as uncertainties, not facts. A knowledge base of 84 public guidance pages of
-> InfoFinland, Vero, Kela, Migri and Traficom (Finnish and English) is searched by
-> meaning and by keyword, and `POST /chat` answers questions about the letter from the
-> letter and those pages, citing a letter line or a page after every claim, or refuses.
-> `POST /actions/ics` turns the verified deadlines into a calendar file with reminders,
-> and `POST /actions/reply-draft` drafts a reply or next-step checklist in Finnish and the
-> user's language, checked so that it holds no number the letter does not.
-> The web app has an upload page and a results page: summary, deadlines, actions and amounts
-> (each linked to its place in the letter), the calendar file, the reply draft and the chat.
-> No answer from the real LLM has been checked yet: that needs a working API key. For the
-> same reason the evaluation has only measured the parts that need no LLM. The build plan is in
-> [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md); nothing below claims more than what runs.
+Kirje (Finnish for "letter") explains such a letter. You upload a photo or a PDF, and get:
+
+- a plain-language summary in English, Finnish, Swedish, Ukrainian, Russian, Estonian or Arabic;
+- the deadlines, amounts, reference numbers and things to do, each linked to the sentence
+  in the letter it came from;
+- a chat that answers only from the letter and public agency guidance, with citations, and
+  says so when it does not know;
+- a calendar file with the deadlines, and a draft reply or checklist in Finnish.
 
 Not legal or financial advice. Always check with the agency.
 
-## Architecture
+<!-- TODO(Talha): record the demo, save it as docs/demo.gif and replace the next line with
+![Uploading a letter and asking about it](docs/demo.gif) -->
+*Demo GIF: not recorded yet.*
+
+> **Status:** everything is built, but **the LLM steps have never run with a real model**,
+> because there has been no working API key yet. They are tested with a fake LLM only. Reading,
+> redaction, search, the calendar file and the web app have all been run for real.
+
+## How it works
 
 ```mermaid
 flowchart LR
-    browser["Browser<br/>Next.js frontend"] -- "HTTP/JSON" --> api["FastAPI backend"]
-    api --> db[("PostgreSQL + pgvector")]
+    letter["Photo or PDF"] --> web["Web app<br/>Next.js"]
+    web --> ocr
+
+    subgraph backend["Backend: FastAPI"]
+        ocr["Read<br/>PDF text or local OCR"] --> redact["Redact<br/>personal data → placeholders"]
+        redact --> extract["Extract and answer"]
+        extract --> check["Check<br/>quotes, dates, amounts, citations"]
+        search["Search the guidance<br/>by meaning and by keyword"] --> extract
+    end
+
+    extract <-- "redacted text only" --> llm["LLM<br/>Anthropic API"]
+    db[("PostgreSQL + pgvector<br/>84 public guidance pages")] --> search
+    check --> web
 ```
 
-Design decisions are recorded in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and what
-happens to data in [docs/PRIVACY.md](docs/PRIVACY.md).
+1. **Read.** A PDF's own text is used if it has any; otherwise Tesseract reads the page inside
+   the backend. The file is not stored.
+2. **Redact.** Identity codes, account numbers, names, addresses, phone numbers and emails
+   become placeholders such as `[IBAN_1]`. Only the browser gets the real values back.
+3. **Extract.** The LLM returns the deadlines, amounts and actions, each with a quote.
+4. **Check.** The backend looks for every quote in the letter, and reads dates and amounts
+   from the letter itself. What it cannot confirm is shown as uncertain, not as a fact.
 
-## Run it with Docker
+Diagrams of each step are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and where every
+piece of data goes is in [docs/PRIVACY.md](docs/PRIVACY.md).
 
-Needs Docker with Compose v2.
+## Design decisions
+
+| Decision | Why |
+| -------- | --- |
+| Redact before the LLM | An external service should not see who the letter is about. Placeholders keep the text understandable. |
+| Local OCR, not a vision LLM | An image cannot be redacted before it has been read. The text also gives something to check the LLM's answers against. |
+| The code decides, not the LLM | Quotes, dates, citations and refusals are checked in code, so a confident wrong answer does not get through as a fact. |
+| Two searches, joined by rank (RRF) | Embeddings find the meaning, keywords find exact terms. Postgres' Finnish stemming matches "jäännösveroa" to "jäännösvero". |
+| Postgres for everything | One database for vectors and keywords, and one service less to run. |
+| `multilingual-e5-base` embeddings | Runs on a normal CPU, and handles Finnish and English. |
+| Plain Python, no agent framework | The steps are fixed. Each can be read, tested and explained on its own. |
+| Types generated from the API | The frontend and the backend cannot drift apart unnoticed. |
+
+The reasons in full, with measurements and what each decision costs, are in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#decisions).
+
+## Evaluation
+
+`make eval` runs the app on 16 fictional letters and 44 questions whose right answers were
+written down first. What has been measured so far needs no LLM
+([report](backend/eval/reports/2026-12-04-no-llm.md)):
+
+| Search, on 24 questions | A right page in the first 5 results | MRR (1 = always first) |
+| ----------------------- | ----------------------------------- | ---------------------- |
+| By meaning only (vectors) | 96% | 0.86 |
+| By keyword only | 79% | 0.65 |
+| Both (what the app uses) | 92% | 0.79 |
+
+| Not measured yet (needs the LLM) | |
+| -------------------------------- | --- |
+| Deadlines, amounts and actions: precision, recall, exact dates | not run |
+| Share of the LLM's quotes found in the letter | not run |
+| Chat: valid citations, correct refusals, faithfulness | not run |
+
+**On these questions, searching by meaning alone does slightly better than the combination**,
+mostly in Finnish. The sample is small (one question is 4 percentage points), and changing the
+search to fit these questions would make them useless as a test. The next step is a separate
+set of questions to choose the weights on ([ADR-027](docs/ARCHITECTURE.md)).
+
+## Known limitations
+
+- **No LLM result has been checked**, as described above.
+- **Redaction misses some names.** In a test on fictional text, 38 of 44 names were fully
+  hidden. A misread account number or email address can also slip through. What is missed is
+  sent to the LLM provider.
+- **The redacted text leaves the EU.** Anthropic's own API has no EU option.
+- **Finnish questions find the right guidance less often** than English ones. Questions in
+  other languages have not been tested, and the guidance is in Finnish and English only.
+- **Only five sources of guidance:** InfoFinland, Vero, Kela, Migri and Traficom. Migri
+  and Traficom have not given permission to use their pages yet, so do not put this online with
+  them included.
+- **Photos must be readable.** Tables become plain lines of text. Handwriting, HEIC files
+  and sideways pages are not supported.
+- **Importing the calendar file** into Google or Apple Calendar has not been tested.
+
+## Run it
+
+You need Docker with Compose v2, about 8 GB of free disk space, and an
+[Anthropic API key](https://platform.claude.com/).
 
 ```sh
-cp .env.example .env        # then set POSTGRES_PASSWORD (letters, digits, - and _ only),
-                            # ANTHROPIC_API_KEY, LLM_MODEL and EMBEDDING_MODEL
-docker compose up --build   # same as: make dev
+cp .env.example .env
 ```
 
-- Frontend: http://localhost:3000 is the upload page; it also shows the backend and
-  database status.
-- Backend: http://localhost:8000/health returns `{"status": "ok", "db": "ok"}`.
+Fill in these four values in `.env`:
 
-All three services listen on 127.0.0.1 only.
+| Setting | Value |
+| ------- | ----- |
+| `POSTGRES_PASSWORD` | Any password made of letters, digits, `-` and `_` |
+| `ANTHROPIC_API_KEY` | Your key |
+| `LLM_MODEL` | A model ID from Anthropic's list that supports structured outputs, such as `claude-opus-5-5` |
+| `EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` |
 
-### Try it
+Then start everything, and fill the knowledge base once, from another terminal:
+
+```sh
+docker compose up --build
+docker compose exec backend python -m app.knowledge.ingest
+```
+
+The first start takes a while: it builds the images and downloads the embedding model (1.1 GB).
+The app is ready when http://localhost:8000/health answers. The second command needs that, takes
+about 10 minutes, and can be skipped: the app then still explains letters, but the chat can only
+answer from the letter itself.
 
 Open http://localhost:3000 and upload one of the fictional letters in
-`backend/eval/fixtures/letters/`, or call the API directly:
+`backend/eval/fixtures/letters/`.
 
-```sh
-curl -F "file=@backend/eval/fixtures/letters/vero_payment_reminder.png" \
-  -F "output_language=en" \
-  http://localhost:8000/letters/analyze
-```
+- The API is at http://localhost:8000, with its documentation at http://localhost:8000/docs.
+- Everything listens on your own machine only. To put it on a server, read
+  [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) first.
+- To work on the code, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-`output_language` is one of `en`, `fi`, `sv`, `uk`, `ru`, `et`, `ar` (default `en`). The
-response has:
-
-- `analysis`: the sender, letter type, a plain-language summary, and the deadlines,
-  amounts, reference numbers and required actions. Each has a `source` quote taken from
-  the letter, and `uncertainties` lists what could not be determined or confirmed. Null
-  when no text was found.
-- the redacted text (personal data replaced by placeholders such as `[HETU_1]` and
-  `[NAME_2]`), the same per page with each page's source (PDF text layer or OCR), the mean
-  OCR confidence (0-100) and warnings such as `low_ocr_confidence`;
-- the placeholder-to-original mapping that the browser will use to show the real values.
-
-A failure of the LLM step returns 502 with a readable `detail`. How grounding works and
-how its threshold was chosen: ADR-018 to ADR-021 in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). What is sent to the LLM provider and how
-long it keeps it: [docs/PRIVACY.md](docs/PRIVACY.md).
-What is and is not redacted, and how well name detection works, is in
-[docs/PRIVACY.md](docs/PRIVACY.md). HEIC photos are not supported (ADR-010).
-
-The first Docker build downloads spaCy's Finnish model (231 MB). It is licensed
-CC BY-SA 4.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-### The knowledge base
-
-The chat answers from public guidance pages. They are listed, with the
-review of each site's robots.txt and terms of use, in
-[backend/app/knowledge/sources.yaml](backend/app/knowledge/sources.yaml): 22 InfoFinland
-pages (CC BY 4.0), 12 vero.fi pages (free reuse), 24 kela.fi pages (free use with
-attribution), 12 migri.fi pages and 14 traficom.fi pages.
-
-**Migri and Traficom have not given permission yet.** Migri's terms reserve all rights
-and Traficom publishes no terms for its text. They are included so the app can be built
-and tested on the letters it is for, and permission is being asked. Until it is granted,
-use the knowledge base for local development only; ADR-023 has the details.
-
-```sh
-docker compose up db        # the database must be running
-make ingest                 # fetch, clean, chunk, embed and store (84 pages, 5 s apart per site)
-cd backend && uv run python -m app.retrieval.debug "Milloin jäännösvero pitää maksaa?"
-```
-
-`make ingest` waits at least 5 seconds between requests to one site, obeys robots.txt,
-and sends `INGEST_USER_AGENT` (add your contact details to it in `backend/.env`). The
-first run downloads the embedding model (about 1 GB). Running it again re-embeds only
-pages whose content changed, and deletes pages removed from `sources.yaml`; a page that
-fails keeps its old version, and the command exits with status 1. The debug command
-prints the top vector, keyword and hybrid results side by side. How cleaning, chunking,
-embedding and search work: ADR-023 to ADR-027 in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-### Asking about a letter
-
-`POST /chat` takes JSON: the `redacted_text` and `analysis` exactly as
-`/letters/analyze` returned them, the conversation so far and the question.
-
-```sh
-curl -H "Content-Type: application/json" http://localhost:8000/chat -d '{
-  "letter": {"redacted_text": "Verohallinto\nMaksa summa viimeistään 15.3.2027.", "analysis": null},
-  "history": [],
-  "question": "When do I have to pay?",
-  "output_language": "en"
-}'
-```
-
-The response has the `answer` with markers such as `[L2]` (line 2 of the letter, counting
-non-empty lines) and `[1]` (a guidance passage), the `citations` they point to (the
-letter line, or the page's URL, section, excerpt and licence), `refused` with a
-`refusal_reason`, and the placeholder mapping for any personal data in the question.
-The backend refuses, with its own message naming the letter's sender, when no source
-supports an answer: a guidance passage is only used if it is similar enough to the
-question (a threshold calibrated on questions), the model must say whether the sources
-answer, and every citation must point at a source it was given, or the answer is
-regenerated once and then refused. How and why: ADR-029 to ADR-032 in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The backend now loads the embedding model
-at startup, so it needs the knowledge base ingested and about 1 GB more memory.
-
-### Calendar file and reply draft
-
-Both take the `analysis` exactly as `/letters/analyze` returned it.
-
-```sh
-# The verified deadlines as a .ics file: one all-day event each, with a reminder at
-# 09:00 three days before (ICS_REMINDER_DAYS_BEFORE).
-curl -H "Content-Type: application/json" http://localhost:8000/actions/ics \
-  -d '{"analysis": <analysis>}' -o kirje-deadlines.ics
-
-# A reply or next-step checklist in Finnish, plus a translation unless the language is fi.
-curl -H "Content-Type: application/json" http://localhost:8000/actions/reply-draft \
-  -d '{"letter": {"redacted_text": "<redacted_text>", "analysis": <analysis>}, "output_language": "en"}'
-```
-
-The calendar is built in memory and nothing in it is sent anywhere; a letter with no
-confirmed deadline returns 422. The draft is written by the LLM from the analysis only
-(redacted again first). It comes with `kind` (`reply` or `checklist`), the Finnish text,
-the translation and a `review_notice` that the UI must show. If the draft contains a
-number or placeholder that is not in the analysis, it is regenerated once, then refused
-with 502. How and why: ADR-033 and ADR-034 in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-The files in `backend/eval/fixtures/letters/` are **fictional** test letters with
-invented people and numbers. They are rendered from the `.txt` files by
-`uv run python -m eval.fixtures.generate_letters` (run in `backend/`). Each letter has a
-`.gold.json` file listing the personal data redaction must remove, the values it
-must keep, and what the analysis should extract. Measurement and check scripts, run in `backend/`:
-
-| Command | What it does |
-| ------- | ------------ |
-| `uv run python -m eval.measure_name_detection` | Name-detection coverage (PRIVACY.md) |
-| `uv run python -m eval.measure_grounding_threshold` | Similarity of true and false quotes, for the grounding threshold (ADR-019) |
-| `uv run python -m eval.measure_relevance_threshold` | Similarity of calibration questions to the knowledge base and to letters, for the chat's relevance threshold (ADR-030; needs the ingested database) |
-| `uv run python -m eval.chat_demo` | Five questions about a fictional letter with the **real** LLM (six paid calls) |
-| `uv run python -m eval.actions_demo <dir>` | Calendar files (into `<dir>`) and reply drafts for every fixture with the **real** LLM (at least eight paid calls) |
-| `uv run python -m eval.analyze_fixtures [--variant png]` | Full analysis of every fixture with the **real** LLM (needs the key; one paid call per letter) |
-
-## Develop without Docker
-
-Needs [uv](https://docs.astral.sh/uv/), Node.js 24, and Tesseract with Finnish language
-data (on macOS: `brew install tesseract tesseract-lang`). The database still runs in
-Docker (`docker compose up db`).
-
-```sh
-# Backend
-cd backend
-cp .env.example .env        # same database password as the root .env; set ANTHROPIC_API_KEY,
-                            # LLM_MODEL and EMBEDDING_MODEL (tests never read this file)
-uv sync
-# The backend loads the embedding model at startup; this keeps Hugging Face's telemetry off.
-HF_HUB_DISABLE_TELEMETRY=1 uv run uvicorn app.main:create_app --factory --reload
-
-# Frontend (in another terminal)
-cd frontend
-cp .env.example .env.local
-npm ci
-npx next telemetry disable  # Next.js sends anonymous usage data unless disabled
-npm run dev
-```
-
-## Commands
-
-| Command          | What it does                                                       |
-| ---------------- | ------------------------------------------------------------------ |
-| `make dev`       | Build and start db, backend and frontend with Docker Compose       |
-| `make test`      | Run the backend tests (pytest; needs Tesseract with Finnish data; the LLM, the embedding model and the web are faked) and the frontend tests (Node's test runner) |
-| `make lint`      | ruff, ruff format check and mypy; ESLint, Prettier check and `tsc` |
-| `make format`    | Auto-format both apps                                              |
-| `make gen-types` | Regenerate the frontend's API types from the backend's OpenAPI schema |
-| `make ingest`    | Fetch the pages in `sources.yaml` and fill the knowledge base      |
-| `make eval`      | Evaluate the app on the fictional letters and write a report to `backend/eval/reports/` (about 100 paid LLM calls; `make eval ARGS=--skip-llm` makes none) |
-
-The SQL tests (full-text search, pgvector, ingestion) need Postgres and are skipped
-unless `KIRJE_TEST_DATABASE_URL` is set. Each test works in its own temporary schema, so
-the compose database is safe to use (ADR-028):
-
-```sh
-cd backend
-KIRJE_TEST_DATABASE_URL=postgresql://kirje:<password>@localhost:5432/kirje uv run pytest
-```
-
-## Repository layout
-
-```text
-backend/    FastAPI app (app/), tests (tests/), evaluation harness (eval/)
-frontend/   Next.js app (src/app, src/components, src/lib)
-docs/       Spec, architecture decisions, privacy notes
-```
-
-Modules that later phases will build already exist as files that contain only a
-docstring saying what they are for and which phase builds them.
+Third-party software and texts that ask for attribution are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

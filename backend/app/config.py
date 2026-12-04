@@ -130,6 +130,18 @@ class Settings(BaseSettings):
     # that day). 3 is the spec's default; 0 means on the day of the deadline itself.
     ics_reminder_days_before: int = Field(default=3, ge=0, le=60)
 
+    # --- Hardening (Phase 9) ---
+
+    # How many letters, questions and drafts one client may send per minute, together.
+    rate_limit_per_minute: int = Field(default=10, gt=0)
+
+    # LLM prices in USD per million tokens, for the cost estimate in the request log.
+    # UPDATE THESE BY HAND when LLM_MODEL or the provider's prices change; nothing checks
+    # them. The defaults are Claude Opus 5.5's, read on 2026-12-04 from
+    # https://platform.claude.com/docs/en/about-claude/pricing
+    llm_input_price_usd: float = Field(default=4.0, ge=0)
+    llm_output_price_usd: float = Field(default=20.0, ge=0)
+
     @model_validator(mode="after")
     def overlap_is_smaller_than_chunk(self) -> Self:
         """Reject an overlap that would leave no room for new text in a chunk."""
@@ -143,6 +155,14 @@ class Settings(BaseSettings):
         """Turn 'http://a,http://b' into ['http://a', 'http://b']."""
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("cors_origins")
+    @classmethod
+    def origins_are_named(cls, value: list[str]) -> list[str]:
+        """Reject "*": any website could then use this API through its visitors' browsers."""
+        if "*" in value:
+            raise ValueError("CORS_ORIGINS must list the allowed origins, not '*'")
         return value
 
 

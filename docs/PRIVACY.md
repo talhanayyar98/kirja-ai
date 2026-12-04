@@ -3,7 +3,7 @@
 What data goes where, what is redacted, and what is stored. This file is updated in
 every phase that changes the data flow.
 
-## Current state (Phase 7)
+## Current state (Phase 9)
 
 The backend accepts an uploaded letter, extracts its text locally, replaces personal data
 with placeholders, and sends **only the redacted text** to an LLM (Anthropic's Messages
@@ -40,7 +40,8 @@ is never sent to an outside service to be embedded.
 | Placeholder mapping (placeholder to original value) | The HTTP response to the user's browser only, so it can show the real values. Never sent to the LLM | Not kept by the backend; never logged |
 | Per-call LLM metadata: model, request ID, stop reason, token counts, latency; validation error *locations* (such as `amounts.0.currency`); the number of days a deadline date was corrected by | Backend logs | Same as backend logs |
 | Backend logs | Docker's log storage on the host | Until the container's logs are removed |
-| Client IP address and request path, in uvicorn's access log lines | Same as above | Same as above |
+| One line per request: random request ID, method, path, status, latency, token counts, estimated cost | Backend logs. No IP address: uvicorn's access log, which has it, is switched off (ADR-042) | Same as above |
+| Client IP address, for the rate limit | Backend memory, with a count next to it. Never logged | Dropped at the first limited request after the minute ends (ADR-043) |
 | Database migration records (`schema_migrations`) | The Postgres volume `kirje_db-data` | Until the volume is deleted |
 | Next.js usage telemetry | Not sent from the Docker image (`NEXT_TELEMETRY_DISABLED=1`). Sent by local `npm run dev` unless disabled with `npx next telemetry disable` | n/a |
 | Web fonts | Not fetched: the frontend uses system fonts | n/a |
@@ -93,8 +94,13 @@ Anthropic's Messages API with the key from `ANTHROPIC_API_KEY`.
   for training, unless feedback is reported or the customer opts in. Source: [Is my data
   used for model training?](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training)
   (page dated August 18, 2026; read 2026-11-21).
-- **Region:** the request goes to Anthropic's default API endpoint. Choosing an EU region
-  is a Phase 9 deployment question.
+- **Region: the redacted text leaves the EU, wherever the backend runs.** Kirje uses
+  Anthropic's own API with its defaults. There, the place a request is processed can be
+  "global" (the default) or "us", and data can only be stored in the US; neither has an EU
+  choice. Source: [Data residency](https://platform.claude.com/docs/en/manage-claude/data-residency)
+  (read 2026-12-04). On Amazon Bedrock and Google Cloud the endpoint sets the region. Using
+  one of those would need a new class next to `app/llm/anthropic_provider.py`, and a check that
+  the chosen model has an EU endpoint there.
 
 These policies can change; check the linked pages before relying on them.
 
@@ -226,5 +232,5 @@ shown in the redacted text.
 - **Other identifiers** are not detected: passport numbers, vehicle registration plates,
   customer numbers, dates of birth written on their own, and business IDs of sole
   traders.
-- **IP addresses in access logs.** An IP address is personal data under GDPR. Phase 9
-  (structured logs with request IDs) will decide whether to drop or truncate it.
+- **IP addresses outside the backend.** The backend does not log them, but a reverse proxy
+  in front of it usually does. See [DEPLOYMENT.md](DEPLOYMENT.md).

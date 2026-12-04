@@ -57,7 +57,7 @@ def get_knowledge_search(
 
     The connection is opened per search rather than per request, so it is not held open
     during the LLM call that follows, which takes seconds. A pool would save the few
-    milliseconds of connecting; that is left until load makes it matter (Phase 9).
+    milliseconds of connecting, which does not matter next to an LLM call.
     """
 
     def search(question: str) -> list[HybridHit]:

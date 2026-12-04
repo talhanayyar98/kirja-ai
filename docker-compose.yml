@@ -41,6 +41,13 @@ services:
       LLM_MODEL: ${LLM_MODEL:?set LLM_MODEL in .env}
       # The local embedding model for the knowledge base (Phase 4), chosen the same way.
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:?set EMBEDDING_MODEL in .env}
+      # Optional. A name without a value is passed on only if .env sets it, so the defaults
+      # stay in one place, app/config.py. FORWARDED_ALLOW_IPS is read by uvicorn.
+      RATE_LIMIT_PER_MINUTE:
+      LLM_INPUT_PRICE_USD:
+      LLM_OUTPUT_PRICE_USD:
+      INGEST_USER_AGENT:
+      FORWARDED_ALLOW_IPS:
     volumes:
       # The embedding model (about 1 GB) is downloaded on first use. Keeping Hugging Face's
       # cache in a volume means it is downloaded once, not after every rebuild.

@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from app.config import Settings
 from app.llm.errors import InvalidLlmOutputError, LlmRefusedError, LlmUnavailableError
 from app.llm.provider import LlmProvider, Turn
+from app.request_context import add_llm_usage
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +59,7 @@ class AnthropicProvider(LlmProvider):
         started = time.perf_counter()
         response = self._send(system, conversation, schema)
         _log_usage(response, latency_ms=round((time.perf_counter() - started) * 1000))
+        add_llm_usage(response.usage.input_tokens, response.usage.output_tokens)
         return _answer_text(response)
 
     def _send(self, system: str, conversation: list[Turn], schema: type[BaseModel]) -> Message:
@@ -129,7 +131,7 @@ def _log_usage(response: Message, latency_ms: int) -> None:
         "LLM call finished",
         extra={
             "llm_model": response.model,
-            "request_id": response._request_id,
+            "llm_request_id": response._request_id,
             "stop_reason": response.stop_reason,
             "input_tokens": response.usage.input_tokens,
             "output_tokens": response.usage.output_tokens,
@@ -144,7 +146,7 @@ def _log_status_error(error: anthropic.APIStatusError) -> None:
         "LLM request was rejected",
         extra={
             "status_code": error.status_code,
-            "request_id": error.request_id,
+            "llm_request_id": error.request_id,
             "api_error_type": error.type,
             "api_error_code": error.error_code,
             "api_message": error.api_message,

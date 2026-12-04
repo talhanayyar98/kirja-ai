@@ -370,15 +370,15 @@ pages:
     organisation: migri
     language: fi
     topics: [migri, appeal]
-  - url: https://migri.fi/en/cancellation-of-a-permit
+  - url: https://migri.fi/en/cancellation-of-a-residence-permit
     organisation: migri
     language: en
     topics: [migri, residence-permit, withdrawal]
-  - url: https://migri.fi/luvan-peruuttaminen
+  - url: https://migri.fi/oleskeluluvan-peruuttaminen
     organisation: migri
     language: fi
     topics: [migri, residence-permit, withdrawal]
-  - url: https://migri.fi/en/extended-permit
+  - url: https://migri.fi/en/information-about-the-first-residence-permit-and-extended-permit-in-finland
     organisation: migri
     language: en
     topics: [migri, residence-permit, extended-permit]

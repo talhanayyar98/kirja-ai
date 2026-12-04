@@ -119,3 +119,11 @@ def test_an_invalid_calendar_reminder_is_rejected(
 
     with pytest.raises(ValidationError, match="ics_reminder_days_before"):
         Settings(_env_file=None)
+
+
+def test_cors_wildcard_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user@localhost/db")
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:3000,*")
+
+    with pytest.raises(ValidationError, match="CORS_ORIGINS"):
+        Settings(_env_file=None)
