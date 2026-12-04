@@ -546,7 +546,7 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   larger target could overflow on exactly those pages.
 - **Consequences:** many chunks are short (a single sentence under a small heading).
   They are kept: merging sections would mix topics. Whether short chunks hurt retrieval
-  is measured in Phase 8.
+  has not been measured: it would take a second knowledge base with merged sections.
 
 ### ADR-026: Two tables, a content hash, and an untyped vector column without an index
 
@@ -583,8 +583,8 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   back tax?" (English page, "Due dates during 2026"). For the English question, the first
   passage of the *Finnish* back-tax page came only 16th. So the pages most letters are
   about are ingested in both languages, and the chat (Phase 5) cannot count on finding
-  a Finnish-only page from an English question. Phase 8 measures this properly
-  (recall@5 per language).
+  a Finnish-only page from an English question. Recall@5 per language of the question is
+  in the evaluation report (ADR-038); a page counts there in either language.
 - **Consequences:** the model (about 1 GB) is downloaded from Hugging Face on first use
   and cached (`model-cache` volume in Docker), and loading it takes seconds. Telemetry
   from Hugging Face's library is switched off. The model revision is not pinned, so a
@@ -613,6 +613,15 @@ Each entry is short on purpose: the context, the decision, and what it costs.
 - **Consequences:** e5 similarities cluster between about 0.7 and 1.0 (model card FAQ), so
   absolute similarities mean little except against a threshold measured on real
   questions (ADR-030).
+- **Measured in Phase 8** on 24 questions (`eval/reports/2026-12-04-no-llm.md`): the
+  hybrid found a right page in its first 5 results for 22 questions, vector search alone
+  for 23, keyword search alone for 18. The hybrid is better on the English questions (MRR
+  0.88 against 0.86) and worse on the Finnish ones (0.62 against 0.84). Where it loses, two
+  middling matches outrank the best vector result, because that one shares no word with
+  the question: ranks 6 and 4 give 1/66 + 1/64, which is more than 1/61. The obvious next
+  step is to give the vector list more weight. That was not done here, because a weight
+  chosen on these questions could not be tested on them; it needs its own question set,
+  as the relevance threshold has.
 
 ### ADR-028: SQL is tested against Postgres, opt-in, in a throwaway schema
 
@@ -680,7 +689,8 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   24 answerable questions pass and none of the unrelated ones. Near misses pass (6 of 7):
   similarity cannot tell "how do I apply for citizenship" from the pages about residence
   permits next to it, so for those the LLM's `answer_found` is the safeguard. The
-  sample is small; Phase 8 measures refusals on its own question set.
+  sample is small. On Phase 8's own questions the gate let guidance through for 24 of 24
+  questions that a page answers, and for 2 of 12 that nothing answers (ADR-038).
 - **Why the letter is not gated the same way:** measured on the four fixture letters,
   the best similarity between a question and any line of the letter is 0.768–0.849 for
   questions about the letter, 0.787–0.835 for generic ones ("What does this letter
@@ -715,7 +725,7 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   page's URL, organisation, heading path, excerpt, licence and `fetched_at`, which
   InfoFinland's CC BY licence requires the UI to show.
 - **What it does not check:** that the cited source supports the claim next to it. That
-  is faithfulness, measured in Phase 8 with an LLM judge.
+  is faithfulness, which the evaluation estimates with an LLM judge (ADR-038).
 - **Consequences:** a valid-looking answer with wrong citations passes. A bracketed
   number that is not a citation (a law's number in brackets) fails the check, so the
   prompt reserves square brackets for citations and placeholders.
@@ -867,3 +877,39 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   both calendar files, the reply draft, and answered and refused questions. axe-core found
   no accessibility violations on either page, in light and dark mode.
 - **Consequences:** a quote that occurs twice is highlighted at its first place.
+
+### ADR-038: The evaluation runs the app's own code and reports whatever comes out
+
+- **Decision:** `make eval` (`eval/run_eval.py`) runs the same pipeline, search and answerer
+  as the API on fictional data, and writes a markdown report to `eval/reports/`. Token
+  counts, verified quotes and rejected citations are read from the log lines the app
+  writes anyway, so nothing in the app exists only for the evaluation.
+- **Data:** 16 letters with gold data (`eval/fixtures/letters/*.gold.json`) and 44 questions
+  (`eval/questions.yaml`): 24 that a guidance page answers, 8 that the letter answers, 12 to
+  refuse. All were written before the first run. The expected pages were chosen by reading
+  the stored text, not from search results, and no question was used to choose the
+  relevance threshold.
+- **What the numbers mean:**
+
+  | Measure | Definition |
+  | ------- | ---------- |
+  | Precision, recall | Per field. Deadlines match by date or by their place in the letter, actions by place, amounts by value, reference numbers by their digits. Optional gold items count neither way. |
+  | Exact dates | Of the deadlines found, how many have exactly the right date. |
+  | Grounding rate | Of the items the LLM extracted, how many were verified in the letter. |
+  | Recall@5, MRR | A question counts as found if a passage of a page that answers it is in the first 5. |
+  | Valid citations | Of the answers the LLM wrote, how many cited only real sources at the first attempt. Users never see the others: they are regenerated or refused (ADR-031). |
+  | Faithfulness | The share of an answer's claims that an LLM judge finds in the letter or in the cited passages. |
+
+- **The judge** (`eval/judge_answer.md`) lists the claims of an answer and marks each as
+  supported or not. It is an LLM and makes mistakes; by default it is also the model that
+  wrote the answer (`--judge-model` picks another). It does not check that the marker next
+  to a claim is the right one, or that the answer is complete. Nobody has rated the same
+  answers by hand, so its accuracy is unknown; the report lists every claim it rejects.
+- **Limits:** the samples are small, so one question is 4 percentage points of recall. The
+  letters are short, clean and written for this project; real ones are longer and messier.
+  Recall counts pages, not passages: the right page's wrong section counts as found.
+  Duplicates of a right item are not counted as mistakes.
+- **Not run yet:** letter analysis and chat need the LLM, and there has been no working API
+  key. `make eval ARGS=--skip-llm` runs the rest; the report says which parts were not run.
+  The LLM parts were tried only against a local stub with fixed answers, to check that they
+  run. Those numbers mean nothing and were not kept.

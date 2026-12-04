@@ -8,7 +8,7 @@ nowhere is worse than none. The answerer regenerates once on any problem found h
 and refuses if the second answer fails too (ADR-031).
 
 What this check cannot do: confirm that a cited source actually supports the claim next
-to it. That is faithfulness, which Phase 8 measures with an LLM judge.
+to it. That is faithfulness, which the evaluation estimates with an LLM judge.
 
 How a bracketed token is read:
 - [NAME_1], [HETU_2] and other redaction placeholders are not citations.

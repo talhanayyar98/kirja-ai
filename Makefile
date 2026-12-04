@@ -38,5 +38,5 @@ gen-types: ## Regenerate frontend/src/lib/api-types.ts from the backend's OpenAP
 ingest: ## Fetch the pages in sources.yaml and fill the knowledge base (needs the db running)
 	cd $(BACKEND) && HF_HUB_DISABLE_TELEMETRY=1 uv run python -m app.knowledge.ingest
 
-eval: ## Run the evaluation harness (built in Phase 8)
-	cd $(BACKEND) && uv run python -m eval.run_eval
+eval: ## Evaluate the app and write a report (about 100 paid LLM calls; ARGS=--skip-llm for none)
+	cd $(BACKEND) && HF_HUB_DISABLE_TELEMETRY=1 uv run python -m eval.run_eval $(ARGS)

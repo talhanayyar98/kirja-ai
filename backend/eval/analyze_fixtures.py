@@ -5,8 +5,8 @@ Run from backend/ (needs ANTHROPIC_API_KEY and LLM_MODEL in backend/.env):
 
 Each letter costs one LLM call (two if the first answer fails validation). For every
 letter it prints the analysis as JSON, then a one-line summary of what was verified and
-what was moved to uncertainties. This is the manual check for Phase 3; the measured
-evaluation with gold answers is Phase 8's eval/run_eval.py.
+what was moved to uncertainties. This is for reading analyses by hand; eval/run_eval.py
+scores them against gold data.
 """
 
 import argparse
