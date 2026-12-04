@@ -3,7 +3,7 @@
 What data goes where, what is redacted, and what is stored. This file is updated in
 every phase that changes the data flow.
 
-## Current state (Phase 6)
+## Current state (Phase 7)
 
 The backend accepts an uploaded letter, extracts its text locally, replaces personal data
 with placeholders, and sends **only the redacted text** to an LLM (Anthropic's Messages
@@ -45,6 +45,7 @@ is never sent to an outside service to be embedded.
 | Next.js usage telemetry | Not sent from the Docker image (`NEXT_TELEMETRY_DISABLED=1`). Sent by local `npm run dev` unless disabled with `npx next telemetry disable` | n/a |
 | Web fonts | Not fetched: the frontend uses system fonts | n/a |
 | The analysis response in the browser, including the placeholder mapping | The tab's JavaScript memory (`frontend/src/lib/letter-store.ts`, ADR-035). Never in the URL, cookies, `localStorage` or `sessionStorage` | Until the tab is reloaded or closed, or another letter is analysed |
+| The chat conversation, the reply draft and the ticks in the checklist | The results page's memory. The conversation is sent to the backend with each question (see the chat rows below) | Until the user leaves the results page |
 | Knowledge base: public guidance pages, their chunks and embeddings | The Postgres volume `kirje_db-data` (`knowledge_pages`, `knowledge_chunks`) | Until the page leaves `sources.yaml` and ingestion runs again, or the volume is deleted |
 | Ingestion requests to infofinland.fi, vero.fi, kela.fi, migri.fi and traficom.fi | Those sites see the server's IP address and the `INGEST_USER_AGENT` string; nothing else is sent (plain GET requests, no cookies kept between runs) | Their own logs, under their own policies |
 | Embedding model download | Hugging Face sees the server's IP address when the model is first downloaded. Its library's telemetry is switched off (`HF_HUB_DISABLE_TELEMETRY=1` in the Docker image and in `make ingest`) | Model files: the `kirje_model-cache` volume, or `~/.cache/huggingface` outside Docker |
@@ -118,9 +119,11 @@ These policies can change; check the linked pages before relying on them.
 ### Placeholders in the calendar file
 
 The .ics file holds the text the browser sends. With the analysis as returned, an action
-such as "pay to [IBAN_1]" appears in the calendar as written. If the Phase 7 frontend
-puts the original values back before asking for the file, they reach the backend's
-memory for that one request (never the LLM, never the logs) and the user's own calendar.
+such as "pay to [IBAN_1]" appears in the calendar as written. That is the default,
+because calendars usually sync to a cloud service. If the user ticks "Include the values
+hidden from the AI", the browser puts the original values back before asking for the file:
+they then reach the backend's memory for that one request (never the LLM, never the logs)
+and the user's own calendar.
 
 ### What is redacted
 
@@ -217,8 +220,3 @@ shown in the redacted text.
   traders.
 - **IP addresses in access logs.** An IP address is personal data under GDPR. Phase 9
   (structured logs with request IDs) will decide whether to drop or truncate it.
-
-## Planned (later phases)
-
-- **Phase 7:** the frontend decides whether the calendar file gets the original values
-  (see "Known gaps").
