@@ -132,6 +132,9 @@ class Settings(BaseSettings):
 
     # --- Hardening (Phase 9) ---
 
+    # How many letters, questions and drafts one client may send per minute, together.
+    rate_limit_per_minute: int = Field(default=10, gt=0)
+
     # LLM prices in USD per million tokens, for the cost estimate in the request log.
     # UPDATE THESE BY HAND when LLM_MODEL or the provider's prices change; nothing checks
     # them. The defaults are Claude Opus 5.5's, read on 2026-12-04 from
