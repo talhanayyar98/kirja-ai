@@ -13,6 +13,10 @@ export type LetterAnalysis = components["schemas"]["LetterAnalysis"];
 export type OutputLanguage = components["schemas"]["Body_analyzeLetter"]["output_language"];
 export type Redaction = components["schemas"]["Redaction"];
 export type PiiType = Redaction["type"];
+export type ChatRequest = components["schemas"]["ChatRequest"];
+export type ChatMessage = components["schemas"]["ChatMessage"];
+export type ChatAnswer = components["schemas"]["ChatAnswer"];
+export type Citation = ChatAnswer["citations"][number];
 export type ReplyDraft = components["schemas"]["ReplyDraft"];
 
 /** A failed backend call. `status` is null when no HTTP response arrived at all. */
@@ -135,6 +139,11 @@ export function analyzeLetter(
     body: form,
     signal,
   });
+}
+
+/** POST /chat: an answer with citations, or a refusal. */
+export function askAboutLetter(request: ChatRequest, signal?: AbortSignal): Promise<ChatAnswer> {
+  return requestJson<ChatAnswer>("/chat", jsonPost(request, signal));
 }
 
 /** POST /actions/ics: the verified deadlines as a calendar file. */

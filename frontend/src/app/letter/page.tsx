@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { ChatPanel } from "@/components/chat/ChatPanel";
 import { ActionChecklist } from "@/components/letter/ActionChecklist";
 import { AmountList } from "@/components/letter/AmountList";
 import { DeadlineList } from "@/components/letter/DeadlineList";
@@ -90,6 +91,7 @@ function LetterResults({ letter }: { letter: CurrentLetter }) {
             />
           </>
         )}
+        <ChatPanel letter={letter} onShowInLetter={showInLetter} />
       </div>
       {letterText !== "" && (
         // tabIndex makes the column scrollable with the keyboard when the letter is long.
