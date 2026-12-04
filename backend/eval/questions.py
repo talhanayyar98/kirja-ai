@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 QUESTIONS_FILE = Path(__file__).parent / "questions.yaml"
 
@@ -17,20 +17,16 @@ class Question(BaseModel):
     question: str
     language: Literal["en", "fi"]
     letter: str
-
-
-class GuidanceQuestion(Question):
-    """A question the knowledge base answers, with every page that answers it."""
-
-    sources: tuple[str, ...] = Field(min_length=1)
+    # Every page that answers it. Only guidance questions have any.
+    sources: tuple[str, ...] = ()
 
 
 class EvalQuestions(BaseModel):
-    """All questions, by what the chat should do with them."""
+    """All questions, by where the answer is."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    guidance: tuple[GuidanceQuestion, ...]
+    guidance: tuple[Question, ...]
     letter: tuple[Question, ...]
     refuse: tuple[Question, ...]
 

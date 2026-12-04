@@ -29,6 +29,11 @@ def test_every_question_names_an_existing_letter() -> None:
     assert {question.letter for question in EVERY_QUESTION} <= set(letter_names())
 
 
+def test_only_guidance_questions_have_expected_pages() -> None:
+    assert all(question.sources for question in QUESTIONS.guidance)
+    assert not any(question.sources for question in [*QUESTIONS.letter, *QUESTIONS.refuse])
+
+
 def test_every_expected_page_is_in_the_knowledge_base() -> None:
     known_pages = {page.url for page in load_sources().pages}
     assert {url for question in QUESTIONS.guidance for url in question.sources} <= known_pages

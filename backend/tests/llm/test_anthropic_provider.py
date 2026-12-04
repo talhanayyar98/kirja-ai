@@ -20,6 +20,7 @@ from app.llm.errors import InvalidLlmOutputError, LlmRefusedError, LlmUnavailabl
 from app.llm.provider import Prompt
 from app.logging_setup import configure_logging
 from app.schemas.extraction import LetterExtraction
+from eval.measurement import LLM_CALL_MESSAGE
 from tests.constants import FAKE_ANTHROPIC_API_KEY, FAKE_LLM_MODEL
 from tests.llm_fakes import extraction_json
 
@@ -158,7 +159,7 @@ def test_usage_is_logged_without_content(caplog: pytest.LogCaptureFixture) -> No
 
     provider.complete_structured(PROMPT, LetterExtraction)
 
-    [record] = [r for r in caplog.records if r.getMessage() == "LLM call finished"]
+    [record] = [r for r in caplog.records if r.getMessage() == LLM_CALL_MESSAGE]
     assert vars(record)["input_tokens"] == 120
     assert vars(record)["output_tokens"] == 45
     assert vars(record)["llm_model"] == FAKE_LLM_MODEL
