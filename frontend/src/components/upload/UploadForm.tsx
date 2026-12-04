@@ -10,8 +10,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { Button } from "@/components/common/Button";
 import { UploadDropzone } from "@/components/upload/UploadDropzone";
-import { analyzeLetter, type OutputLanguage } from "@/lib/api-client";
+import { analyzeLetter, errorMessage, type OutputLanguage } from "@/lib/api-client";
 import { setCurrentLetter } from "@/lib/letter-store";
 
 // Typed as a Record so that a language added to the backend's OutputLanguage breaks the
@@ -67,7 +68,7 @@ export function UploadForm() {
       if (controller.signal.aborted) {
         return;
       }
-      setState({ kind: "failed", message: describeError(error) });
+      setState({ kind: "failed", message: errorMessage(error) });
     }
   }
 
@@ -108,13 +109,9 @@ export function UploadForm() {
         </select>
       </div>
 
-      <button
-        type="submit"
-        disabled={isAnalysing}
-        className="self-start rounded bg-blue-700 px-5 py-2 font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:bg-neutral-500"
-      >
+      <Button type="submit" disabled={isAnalysing}>
         {isAnalysing ? "Analysing…" : "Analyse letter"}
-      </button>
+      </Button>
 
       {/* Always in the page, so screen readers announce it when the text appears; a live
           region inserted together with its text is often not announced. */}
@@ -165,8 +162,4 @@ function useElapsedSeconds(startedAt: number): number {
 
 function isOutputLanguage(value: string): value is OutputLanguage {
   return Object.hasOwn(LANGUAGE_NAMES, value);
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : "Unknown error.";
 }

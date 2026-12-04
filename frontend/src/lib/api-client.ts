@@ -13,6 +13,7 @@ export type LetterAnalysis = components["schemas"]["LetterAnalysis"];
 export type OutputLanguage = components["schemas"]["Body_analyzeLetter"]["output_language"];
 export type Redaction = components["schemas"]["Redaction"];
 export type PiiType = Redaction["type"];
+export type ReplyDraft = components["schemas"]["ReplyDraft"];
 
 /** A failed backend call. `status` is null when no HTTP response arrived at all. */
 export class ApiError extends Error {
@@ -43,15 +44,10 @@ function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
-async function requestJson<T>(path: string, init: RequestInit): Promise<T> {
+async function request(path: string, init: RequestInit): Promise<Response> {
   let response: Response;
   try {
-    // No Content-Type header: for a FormData body the browser sets it, with the
-    // multipart boundary that the server needs to split the parts.
-    response = await fetch(`${API_URL}${path}`, {
-      ...init,
-      headers: { Accept: "application/json" },
-    });
+    response = await fetch(`${API_URL}${path}`, init);
   } catch (error) {
     // A cancelled request is not a failure; let the caller recognise and ignore it.
     if (isAbortError(error)) {
@@ -63,9 +59,28 @@ async function requestJson<T>(path: string, init: RequestInit): Promise<T> {
   if (!response.ok) {
     throw new ApiError(await readErrorMessage(path, response), response.status);
   }
+  return response;
+}
+
+async function requestJson<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await request(path, init);
   // Trusted cast: the backend validates every response against the same Pydantic model
   // these types are generated from.
   return (await response.json()) as T;
+}
+
+function jsonPost(body: unknown, signal?: AbortSignal): RequestInit {
+  return {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  };
+}
+
+/** What to tell the user about a failed call. */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Unknown error.";
 }
 
 /**
@@ -113,9 +128,34 @@ export function analyzeLetter(
   const form = new FormData();
   form.append("file", file);
   form.append("output_language", outputLanguage);
+  // No Content-Type header: for a FormData body the browser sets it, with the multipart
+  // boundary that the server needs to split the parts.
   return requestJson<AnalyzeLetterResponse>("/letters/analyze", {
     method: "POST",
     body: form,
     signal,
   });
+}
+
+/** POST /actions/ics: the verified deadlines as a calendar file. */
+export async function createCalendar(
+  analysis: LetterAnalysis,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const response = await request("/actions/ics", jsonPost({ analysis }, signal));
+  return response.blob();
+}
+
+/** POST /actions/reply-draft: a draft reply or a checklist, in Finnish and the user's language. */
+export function draftReply(
+  redactedText: string,
+  analysis: LetterAnalysis,
+  outputLanguage: OutputLanguage,
+  signal?: AbortSignal,
+): Promise<ReplyDraft> {
+  const body: components["schemas"]["ReplyDraftRequest"] = {
+    letter: { redacted_text: redactedText, analysis },
+    output_language: outputLanguage,
+  };
+  return requestJson<ReplyDraft>("/actions/reply-draft", jsonPost(body, signal));
 }

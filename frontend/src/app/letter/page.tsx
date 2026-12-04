@@ -14,6 +14,7 @@ import { ActionChecklist } from "@/components/letter/ActionChecklist";
 import { AmountList } from "@/components/letter/AmountList";
 import { DeadlineList } from "@/components/letter/DeadlineList";
 import { LetterTextViewer, type LetterHighlight } from "@/components/letter/LetterTextViewer";
+import { ReplyDraftPanel } from "@/components/letter/ReplyDraftPanel";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import { SummaryCard } from "@/components/letter/SummaryCard";
 import { UncertaintyList } from "@/components/letter/UncertaintyList";
@@ -63,7 +64,7 @@ function LetterResults({ letter }: { letter: CurrentLetter }) {
         {analysis !== null && (
           <>
             <DeadlineList
-              deadlines={analysis.deadlines}
+              analysis={analysis}
               redactions={redactions}
               outputLanguage={outputLanguage}
               onShowInLetter={showInLetter}
@@ -81,6 +82,12 @@ function LetterResults({ letter }: { letter: CurrentLetter }) {
               onShowInLetter={showInLetter}
             />
             <UncertaintyList uncertainties={analysis.uncertainties} redactions={redactions} />
+            <ReplyDraftPanel
+              redactedText={letterText}
+              analysis={analysis}
+              redactions={redactions}
+              outputLanguage={outputLanguage}
+            />
           </>
         )}
       </div>

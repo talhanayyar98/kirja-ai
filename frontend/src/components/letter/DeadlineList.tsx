@@ -1,23 +1,25 @@
 /**
- * Verified deadlines, sorted, with days remaining and a "show in letter" link.
+ * Verified deadlines, sorted, with days remaining, a "show in letter" link and the
+ * calendar download.
  */
 import { useState } from "react";
 
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
+import { CalendarDownload } from "@/components/letter/CalendarDownload";
 import { ShowInLetterButton, type ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import type { LetterAnalysis, OutputLanguage, Redaction } from "@/lib/api-client";
 import { daysUntil, describeDaysLeft, formatDate } from "@/lib/dates";
 
 type DeadlineListProps = {
-  deadlines: LetterAnalysis["deadlines"];
+  analysis: LetterAnalysis;
   redactions: Redaction[];
   outputLanguage: OutputLanguage;
   onShowInLetter: ShowInLetter;
 };
 
 export function DeadlineList({
-  deadlines,
+  analysis,
   redactions,
   outputLanguage,
   onShowInLetter,
@@ -26,7 +28,7 @@ export function DeadlineList({
   const [now] = useState(() => new Date());
   // ISO dates sort correctly as text. toSorted leaves the analysis itself in the order
   // that required_actions refer to.
-  const sorted = deadlines.toSorted((a, b) => a.date.localeCompare(b.date));
+  const sorted = analysis.deadlines.toSorted((a, b) => a.date.localeCompare(b.date));
 
   return (
     <Section title="Deadlines">
@@ -51,6 +53,7 @@ export function DeadlineList({
           </li>
         ))}
       </ul>
+      {sorted.length > 0 && <CalendarDownload analysis={analysis} redactions={redactions} />}
     </Section>
   );
 }
