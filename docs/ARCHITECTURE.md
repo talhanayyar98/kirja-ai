@@ -84,7 +84,20 @@ flowchart LR
 
 ## Decisions
 
-Each entry is short on purpose: the context, the decision, and what it costs.
+Each entry is short on purpose: the context, the decision, and what it costs. The ones that
+shape the app most:
+
+| Question | Entry |
+| -------- | ----- |
+| Why plain Python and not an agent framework? | ADR-001 |
+| Why is the letter redacted before the LLM sees it, and where does the mapping go? | ADR-013, ADR-036 |
+| How is an extracted item checked, and what happens if it cannot be confirmed? | ADR-019, ADR-020 |
+| Why two searches and RRF, and why does Finnish need stemming? | ADR-027 |
+| Who decides that the chat refuses? | ADR-030, ADR-031 |
+| What do the evaluation numbers mean? | ADR-038 |
+| Why local OCR and not a vision LLM? | ADR-039 |
+| Why multilingual-e5-base and not BGE-M3? | ADR-040 |
+| Why Postgres and not a separate search engine? | ADR-041 |
 
 ### ADR-001: Two apps and one database, orchestrated in plain Python
 
@@ -120,8 +133,8 @@ Each entry is short on purpose: the context, the decision, and what it costs.
 - **Context:** The home page should show *which* part is down, not just that something is.
 - **Decision:** `GET /health` returns `{"status": "ok" | "degraded", "db": "ok" | "error"}`
   with HTTP 200. A database failure is logged with its reason.
-- **Consequences:** A load balancer readiness probe could not use the status code alone;
-  revisit when deploying (Phase 9).
+- **Consequences:** A monitor or load balancer must read the body, because the status code
+  alone does not say whether the database works ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ### ADR-005: Configuration only from environment variables, through one class
 
@@ -464,8 +477,12 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   (Traficom). Talha decided on 2026-11-21 to include them anyway, because letters from
   these agencies are a large part of what the app is for, and to ask both for
   permission. Until permission is granted, the knowledge base is for local development
-  and demos only, not a public deployment (Phase 9 must check this). If either refuses,
+  and demos only, not a public deployment ([DEPLOYMENT.md](DEPLOYMENT.md)). If either refuses,
   its pages are removed from `sources.yaml`, and the next run deletes them.
+- **Pages move.** Migri rebuilt its website between 2026-11-21 and 2026-12-04. Nine of its 12
+  pages redirect to the new ones; three answered 404, and their addresses were replaced in
+  `sources.yaml` and in the evaluation questions. The ingester reports such pages and keeps
+  their stored version, so a run that exits with status 1 needs a look at `sources.yaml`.
 - **Fetching rules** (`knowledge/fetcher.py`): robots.txt is read before a site's first
   page and obeyed, including our own user agent's rules. A missing robots.txt allows
   everything; a server error means "fetch nothing", as RFC 9309 requires; 401/403 also
@@ -613,12 +630,12 @@ Each entry is short on purpose: the context, the decision, and what it costs.
 - **Consequences:** e5 similarities cluster between about 0.7 and 1.0 (model card FAQ), so
   absolute similarities mean little except against a threshold measured on real
   questions (ADR-030).
-- **Measured in Phase 8** on 24 questions (`eval/reports/2026-12-04-no-llm.md`): the
-  hybrid found a right page in its first 5 results for 22 questions, vector search alone
-  for 23, keyword search alone for 18. The hybrid is better on the English questions (MRR
-  0.88 against 0.86) and worse on the Finnish ones (0.62 against 0.84). Where it loses, two
-  middling matches outrank the best vector result, because that one shares no word with
-  the question: ranks 6 and 4 give 1/66 + 1/64, which is more than 1/61. The obvious next
+- **Measured** on 24 questions (`eval/reports/2026-12-04-no-llm.md`): the hybrid found a
+  right page in its first 5 results for 22 questions, vector search alone for 23, keyword
+  search alone for 19. The hybrid ranks right pages lower than vector search alone, mostly
+  on the Finnish questions (MRR 0.63 against 0.77; English 0.88 against 0.91). Where it was
+  seen to lose, two middling matches outrank the best vector result, because that one
+  shares no word with the question: ranks 6 and 4 give 1/66 + 1/64, which is more than 1/61. The obvious next
   step is to give the vector list more weight. That was not done here, because a weight
   chosen on these questions could not be tested on them; it needs its own question set,
   as the relevance threshold has.
@@ -913,3 +930,82 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   key. `make eval ARGS=--skip-llm` runs the rest; the report says which parts were not run.
   The LLM parts were tried only against a local stub with fixed answers, to check that they
   run. Those numbers mean nothing and were not kept.
+
+### ADR-039: Letters are read by local OCR, not by a vision LLM
+
+- **Context:** a vision LLM could read the photo of a letter directly, and would see its
+  layout, which OCR loses.
+- **Decision:** Tesseract, inside the backend. An image cannot be redacted before someone has
+  read it, so a vision LLM would receive the identity codes, names and account numbers that
+  ADR-013 keeps from it. It would also leave nothing to check its answers against: grounding
+  (ADR-019) compares them with text that the LLM did not write.
+- **Consequences:** tables and columns become lines of text, and bad photos are misread. A
+  misreading can also hide personal data from redaction (PRIVACY.md, known gaps). Pages with
+  low OCR confidence get a warning. An opt-in vision mode is the spec's optional Phase 10,
+  and is not built.
+
+### ADR-040: multilingual-e5-base for embeddings, not BGE-M3
+
+- **Context:** both run locally, handle Finnish and English, and have the MIT licence.
+
+  | | multilingual-e5-base | BGE-M3 |
+  | --- | --- | --- |
+  | Model file | 1.1 GB | 2.3 GB |
+  | Vector length | 768 | 1024 |
+  | Longest text | 512 tokens | 8192 tokens |
+  | Prefixes for questions and passages | needed | not needed |
+  | Keyword-like (sparse) vectors | no | yes |
+
+  (From the files and model cards on Hugging Face, read 2026-12-04.)
+- **Decision:** e5-base. It needs half the memory on a server without a GPU. The main gain of
+  BGE-M3, long texts, is not used: the longest passage is 401 tokens (ADR-025). Its sparse
+  vectors would overlap with the keyword search Postgres already does.
+- **Consequences:** **BGE-M3 was not measured here**, so it may well find more. To try it,
+  set `EMBEDDING_MODEL`, empty both prefixes, ingest again, measure the relevance threshold
+  again (ADR-030), and compare with `make eval ARGS=--skip-llm`.
+
+### ADR-041: Postgres searches both ways; no separate search engine
+
+- **Context:** a search engine such as Elasticsearch ranks keywords better. Postgres'
+  `ts_rank_cd` ignores how rare a word is across all pages, which BM25 takes into account.
+- **Decision:** Postgres full-text search and pgvector, in the database the app has anyway.
+  A chunk's text, vector and stems are in one row, so a page is replaced in one transaction
+  and the two searches can never disagree about what exists. There is one service to run,
+  secure and back up. At about 1200 chunks, both searches together take about 0.05 s, embedding
+  the question included.
+- **Consequences:** keyword search alone is the weakest part of retrieval (recall@5 0.79, ADR-027).
+  Its Finnish stemmer cuts endings but does not split compounds: "asumistuki" does not match
+  "tuki". A search engine with a Finnish compound splitter would be worth trying if keyword
+  search turns out to limit the answers.
+
+### ADR-042: Every request gets an ID and one log line, without the IP address
+
+- **Context:** to see what a request cost, and to find the logs of one that failed, without
+  logging anything about the user.
+- **Decision:** `app/api/request_log.py` gives each request a random ID. It is on every log
+  line of that request and in the `X-Request-ID` response header. One line at the end has
+  the method, path, status, latency, LLM calls, tokens and estimated cost. The ID travels in a
+  context variable (`app/request_context.py`), so the pipeline does not know about HTTP.
+- **Cost** is tokens times the prices in the settings (`LLM_INPUT_PRICE_USD`,
+  `LLM_OUTPUT_PRICE_USD`). Nothing checks them: **update them by hand** when the model or the
+  prices change. The provider's invoice is what counts.
+- **uvicorn's access log is off:** it repeated this line and wrote the client's IP address.
+- **Consequences:** abuse cannot be traced to an address from the backend's logs. Tokens of a
+  call that failed on the way back are not counted.
+
+### ADR-043: The API limits requests per client, and the browsers that may call it
+
+- **Context:** a letter costs seconds of OCR and a paid LLM call; a question or a draft costs a
+  paid call. There are no user accounts.
+- **Decision:** one client (IP address) may send 10 letters, questions and drafts a minute,
+  together (`RATE_LIMIT_PER_MINUTE`). After that the API answers 429 with `Retry-After`.
+  The check is a middleware (`app/api/rate_limit.py`), because FastAPI reads the whole body
+  before anything else could refuse it. Counts are kept in memory and cleared every minute.
+- **CORS:** only the origins in `CORS_ORIGINS`, and only GET and POST with a `Content-Type`
+  header. The app does not start if `CORS_ORIGINS` contains `*`.
+- **Consequences:** people behind one address, such as a library's network, share a limit.
+  Someone with many addresses gets around it, so the LLM account also needs a spending limit.
+  Around the change of minute a client can send twice the limit. With several backend
+  processes, each would allow the full limit; the app runs one. Behind a reverse proxy,
+  uvicorn must know the proxy's address, or everyone shares one limit
+  ([DEPLOYMENT.md](DEPLOYMENT.md)).
