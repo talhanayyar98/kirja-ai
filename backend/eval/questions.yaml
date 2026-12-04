@@ -89,14 +89,14 @@ guidance:
     language: en
     letter: migri_residence_permit_decision
     sources:
-      - https://migri.fi/en/cancellation-of-a-permit
-      - https://migri.fi/luvan-peruuttaminen
+      - https://migri.fi/en/cancellation-of-a-residence-permit
+      - https://migri.fi/oleskeluluvan-peruuttaminen
 
   - question: If I apply for my next permit online, do I still have to go to a service point?
     language: en
     letter: migri_residence_permit_decision
     sources:
-      - https://migri.fi/en/extended-permit
+      - https://migri.fi/en/information-about-the-first-residence-permit-and-extended-permit-in-finland
       - https://migri.fi/jatkolupa
       - https://infofinland.fi/en/moving-to-finland/non-eu-citizens/residence-permit-extension
       - https://infofinland.fi/fi/moving-to-finland/non-eu-citizens/residence-permit-extension
