@@ -32,7 +32,8 @@ from app.knowledge.embedder import SentenceTransformerEmbedder, TextEmbedder
 from app.knowledge.repository import Connection
 from app.privacy.redactor import Redactor
 from app.retrieval.vector_search import vector_search
-from eval.measure_grounding_threshold import LETTERS_DIR, read_redacted
+from eval.gold import LETTERS_DIR
+from eval.measure_grounding_threshold import read_redacted
 
 QUESTIONS_FILE = Path(__file__).parent / "relevance_calibration.yaml"
 THRESHOLDS = (0.78, 0.79, 0.80, 0.81, 0.82, 0.83, 0.84, 0.85)

@@ -193,7 +193,11 @@ Each entry is short on purpose: the context, the decision, and what it costs.
 - **Consequences / limits:** confidence is a proxy, not a correctness measure. A page
   scored 92.0 and still read "viimeistään" as "viimeistaan"; a degraded page scored
   79.2 and read all checked key words correctly. The threshold was calibrated on two
-  synthetic letters only; Phase 8's larger fixture set should re-check it.
+  synthetic letters only.
+- **Re-checked in Phase 8** on 16 letters (`eval/measure_grounding_threshold.py`, Tesseract
+  5.5.4): clean scans 92.0-95.0, phone photos 91.2-95.0, bad photos 55.1-72.6. 85 still
+  separates the groups. A clean scan can still misread a character that matters: OCR read
+  "FI49" as "Fl49" and "A 1" as "A1" on pages with confidence above 92.
 
 ### ADR-010: HEIC photos are not supported
 
@@ -362,7 +366,15 @@ Each entry is short on purpose: the context, the decision, and what it costs.
   degraded photo, OCR read the reference number "4321 8765 2" as "4221 8765 2". The
   `low_ocr_confidence` warning is the guard for that, and the UI must show it next to the
   analysis. The measurement uses four synthetic letters, so the numbers are indicative
-  only; Phase 8 re-checks them on a larger set.
+  only.
+- **Re-checked in Phase 8** on 16 letters: 6505 false-quote comparisons, none at or above 90,
+  but the highest is now 89.2 ("Tarvitsemme kuluista lisäselvityksen." against another
+  letter's "Tarvitsemme sinulta lisäselvityksen."). 90 therefore keeps almost no margin
+  against near-identical official phrases. It stays, because a wrong passage can only
+  show the wrong sentence: dates and amounts are read from that passage, so an invented
+  value is still not confirmed unless the passage contains it. On clean scans and phone
+  photos, 4 of 119 true lines fall below 90, and 5 on scanned PDFs. All of them are lines
+  that redaction treated differently in the two versions of the text, not OCR errors.
 
 ### ADR-020: Dates, amounts and reference numbers are read from the letter
 
