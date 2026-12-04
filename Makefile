@@ -19,8 +19,9 @@ dev: ## Build and start db, backend and frontend with Docker Compose
 down: ## Stop the Docker Compose stack (the database volume is kept)
 	docker compose down
 
-test: ## Run the backend test suite
+test: ## Run the backend and frontend tests
 	cd $(BACKEND) && uv run pytest
+	cd $(FRONTEND) && npm test
 
 lint: ## Lint, format-check and type-check both apps
 	cd $(BACKEND) && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests eval

@@ -11,7 +11,8 @@ export type HealthResponse = components["schemas"]["HealthResponse"];
 export type AnalyzeLetterResponse = components["schemas"]["AnalyzeLetterResponse"];
 export type LetterAnalysis = components["schemas"]["LetterAnalysis"];
 export type OutputLanguage = components["schemas"]["Body_analyzeLetter"]["output_language"];
-export type PiiType = components["schemas"]["Redaction"]["type"];
+export type Redaction = components["schemas"]["Redaction"];
+export type PiiType = Redaction["type"];
 
 /** A failed backend call. `status` is null when no HTTP response arrived at all. */
 export class ApiError extends Error {
