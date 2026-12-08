@@ -23,6 +23,7 @@ from app.config import Settings
 from app.llm.errors import InvalidLlmOutputError, LlmRefusedError, LlmUnavailableError
 from app.llm.provider import LlmProvider, Turn
 from app.request_context import add_llm_usage
+from app.timing import elapsed_ms
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ class AnthropicProvider(LlmProvider):
         """Send one Messages API request constrained to `schema`; return the JSON text."""
         started = time.perf_counter()
         response = self._send(system, conversation, schema)
-        _log_usage(response, latency_ms=round((time.perf_counter() - started) * 1000))
+        _log_usage(response, latency_ms=elapsed_ms(started))
         add_llm_usage(response.usage.input_tokens, response.usage.output_tokens)
         return _answer_text(response)
 
