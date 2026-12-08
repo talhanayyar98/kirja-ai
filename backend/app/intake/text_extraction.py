@@ -52,7 +52,7 @@ def extract_text(
 
     pages = [result.page for result in results]
     extracted = ExtractedText(
-        text="\n\n".join(page.text for page in pages if page.text),
+        text=join_page_texts(pages),
         ocr_confidence=_document_confidence(results),
         pages=pages,
         warnings=build_warnings(pages, low_confidence_threshold),
@@ -70,6 +70,11 @@ def extract_text(
         },
     )
     return extracted
+
+
+def join_page_texts(pages: list[PageText]) -> str:
+    """The whole letter: the pages' texts in order, a blank line between, empty pages left out."""
+    return "\n\n".join(page.text for page in pages if page.text)
 
 
 def _pages_from_pdf(data: bytes, max_pages: int, ocr_timeout_seconds: int) -> list[_PageResult]:

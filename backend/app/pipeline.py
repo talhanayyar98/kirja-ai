@@ -11,7 +11,7 @@ import logging
 from app.config import Settings
 from app.extraction.extractor import extract_letter
 from app.extraction.grounding import ground_extraction
-from app.intake.text_extraction import extract_text
+from app.intake.text_extraction import extract_text, join_page_texts
 from app.llm.provider import LlmProvider
 from app.privacy.redactor import Redactor
 from app.schemas.letter import AnalyzeLetterResponse, LetterAnalysis, OutputLanguage, PageText
@@ -43,7 +43,7 @@ def analyze_letter(
     counts = redacted.counts()
     # Counts only: the mapping holds the personal data itself and is never logged.
     logger.info("Letter redacted", extra={"redaction_counts": counts})
-    redacted_text = "\n\n".join(page.text for page in redacted_pages if page.text)
+    redacted_text = join_page_texts(redacted_pages)
 
     return AnalyzeLetterResponse(
         redacted_text=redacted_text,
