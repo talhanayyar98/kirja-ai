@@ -7,23 +7,16 @@ import { useId } from "react";
 
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
-import { ShowInLetterButton, type ShowInLetter } from "@/components/letter/ShowInLetterButton";
-import type { LetterAnalysis, OutputLanguage, Redaction } from "@/lib/api-client";
+import type { LetterSectionProps } from "@/components/letter/section-props";
+import { ShowInLetterButton } from "@/components/letter/ShowInLetterButton";
 import { formatDate } from "@/lib/dates";
-
-type ActionChecklistProps = {
-  analysis: LetterAnalysis;
-  redactions: Redaction[];
-  outputLanguage: OutputLanguage;
-  onShowInLetter: ShowInLetter;
-};
 
 export function ActionChecklist({
   analysis,
   redactions,
   outputLanguage,
   onShowInLetter,
-}: ActionChecklistProps) {
+}: LetterSectionProps) {
   const idPrefix = useId();
   return (
     <Section title="What to do">

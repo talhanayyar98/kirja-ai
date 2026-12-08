@@ -3,22 +3,15 @@
  */
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
-import { ShowInLetterButton, type ShowInLetter } from "@/components/letter/ShowInLetterButton";
-import type { LetterAnalysis, OutputLanguage, Redaction } from "@/lib/api-client";
-
-type AmountListProps = {
-  analysis: LetterAnalysis;
-  redactions: Redaction[];
-  outputLanguage: OutputLanguage;
-  onShowInLetter: ShowInLetter;
-};
+import type { LetterSectionProps } from "@/components/letter/section-props";
+import { ShowInLetterButton } from "@/components/letter/ShowInLetterButton";
 
 export function AmountList({
   analysis,
   redactions,
   outputLanguage,
   onShowInLetter,
-}: AmountListProps) {
+}: LetterSectionProps) {
   return (
     <>
       <Section title="Amounts">

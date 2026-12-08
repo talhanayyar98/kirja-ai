@@ -7,23 +7,16 @@ import { useState } from "react";
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
 import { CalendarDownload } from "@/components/letter/CalendarDownload";
-import { ShowInLetterButton, type ShowInLetter } from "@/components/letter/ShowInLetterButton";
-import type { LetterAnalysis, OutputLanguage, Redaction } from "@/lib/api-client";
+import type { LetterSectionProps } from "@/components/letter/section-props";
+import { ShowInLetterButton } from "@/components/letter/ShowInLetterButton";
 import { daysUntil, describeDaysLeft, formatDate } from "@/lib/dates";
-
-type DeadlineListProps = {
-  analysis: LetterAnalysis;
-  redactions: Redaction[];
-  outputLanguage: OutputLanguage;
-  onShowInLetter: ShowInLetter;
-};
 
 export function DeadlineList({
   analysis,
   redactions,
   outputLanguage,
   onShowInLetter,
-}: DeadlineListProps) {
+}: LetterSectionProps) {
   // Read once per visit: a component must give the same result every time it renders.
   const [now] = useState(() => new Date());
   // ISO dates sort correctly as text. toSorted leaves the analysis itself in the order
