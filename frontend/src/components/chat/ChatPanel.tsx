@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { AnswerView } from "@/components/chat/AnswerView";
 import { Button } from "@/components/common/Button";
+import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { Section } from "@/components/common/Section";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import {
@@ -125,11 +126,7 @@ export function ChatPanel({ letter, onShowInLetter }: ChatPanelProps) {
         <Button type="submit" disabled={isAsking}>
           {isAsking ? "Looking for an answer…" : "Ask"}
         </Button>
-        {state.kind === "failed" && (
-          <p role="alert" className="text-red-700 dark:text-red-400">
-            {state.message}
-          </p>
-        )}
+        {state.kind === "failed" && <ErrorAlert message={state.message} />}
       </form>
     </Section>
   );

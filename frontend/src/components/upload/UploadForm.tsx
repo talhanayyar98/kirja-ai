@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/common/Button";
+import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { UploadDropzone } from "@/components/upload/UploadDropzone";
 import { analyzeLetter, errorMessage, type OutputLanguage } from "@/lib/api-client";
 import { setCurrentLetter } from "@/lib/letter-store";
@@ -119,11 +120,7 @@ export function UploadForm() {
         {isAnalysing ? "Analysing your letter. This can take a while." : ""}
       </p>
       {state.kind === "analysing" && <ProcessingSteps startedAt={state.startedAt} />}
-      {state.kind === "failed" && (
-        <p role="alert" className="text-red-700 dark:text-red-400">
-          {state.message}
-        </p>
-      )}
+      {state.kind === "failed" && <ErrorAlert message={state.message} />}
     </form>
   );
 }

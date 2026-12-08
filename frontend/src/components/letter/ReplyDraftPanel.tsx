@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/common/Button";
+import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
 import {
@@ -77,11 +78,7 @@ export function ReplyDraftPanel({
           />
         )}
       </div>
-      {state.kind === "failed" && (
-        <p role="alert" className="text-red-700 dark:text-red-400">
-          {state.message}
-        </p>
-      )}
+      {state.kind === "failed" && <ErrorAlert message={state.message} />}
     </Section>
   );
 }
