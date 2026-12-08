@@ -6,10 +6,11 @@
  * The backend keeps nothing between questions (ADR-029), so the conversation lives here
  * and is sent along with each new question.
  */
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { AnswerView } from "@/components/chat/AnswerView";
 import { Button } from "@/components/common/Button";
+import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { Section } from "@/components/common/Section";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import {
@@ -20,6 +21,7 @@ import {
   type Redaction,
 } from "@/lib/api-client";
 import type { CurrentLetter } from "@/lib/letter-store";
+import { useCancelOnUnmount } from "@/lib/use-cancel-on-unmount";
 
 // Limits of the backend's request model (schemas/chat.py), which the generated types
 // do not carry. The backend itself uses only the last few messages.
@@ -46,10 +48,7 @@ export function ChatPanel({ letter, onShowInLetter }: ChatPanelProps) {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [question, setQuestion] = useState("");
   const [state, setState] = useState<ChatState>({ kind: "idle" });
-  const requestRef = useRef<AbortController | null>(null);
-
-  // Leaving the page cancels the request, as on the upload page.
-  useEffect(() => () => requestRef.current?.abort(), []);
+  const startRequest = useCancelOnUnmount();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,8 +56,7 @@ export function ChatPanel({ letter, onShowInLetter }: ChatPanelProps) {
     if (question.trim() === "" || state.kind === "asking") {
       return;
     }
-    const controller = new AbortController();
-    requestRef.current = controller;
+    const controller = startRequest();
     setState({ kind: "asking" });
     try {
       const answer = await askAboutLetter(
@@ -125,11 +123,7 @@ export function ChatPanel({ letter, onShowInLetter }: ChatPanelProps) {
         <Button type="submit" disabled={isAsking}>
           {isAsking ? "Looking for an answer…" : "Ask"}
         </Button>
-        {state.kind === "failed" && (
-          <p role="alert" className="text-red-700 dark:text-red-400">
-            {state.message}
-          </p>
-        )}
+        {state.kind === "failed" && <ErrorAlert message={state.message} />}
       </form>
     </Section>
   );

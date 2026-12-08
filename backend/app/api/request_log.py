@@ -14,6 +14,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.request_context import RequestUsage, current_request
+from app.timing import elapsed_ms
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,7 @@ class RequestLogMiddleware:
                     "method": scope["method"],
                     "path": scope["path"],
                     "status_code": status_code,
-                    "latency_ms": round((time.perf_counter() - started) * 1000),
+                    "latency_ms": elapsed_ms(started),
                     "llm_calls": usage.llm_calls,
                     "input_tokens": usage.input_tokens,
                     "output_tokens": usage.output_tokens,

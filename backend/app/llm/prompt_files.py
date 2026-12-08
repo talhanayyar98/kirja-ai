@@ -6,6 +6,7 @@ values are inserted as they are, so a `$` inside a letter is never treated as a
 placeholder.
 """
 
+from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 from string import Template
@@ -22,3 +23,8 @@ def load_prompt(file_name: str) -> str:
 def render_prompt(file_name: str, **values: str) -> str:
     """A prompt file with its `$name` placeholders filled in. A missing value raises."""
     return Template(load_prompt(file_name)).substitute(values)
+
+
+def bullet_list(items: Iterable[str]) -> str:
+    """Items as a Markdown list, one "- item" per line, for a prompt's $placeholder."""
+    return "\n".join(f"- {item}" for item in items)

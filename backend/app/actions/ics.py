@@ -26,6 +26,7 @@ import logging
 from icalendar import Alarm, Calendar, Event
 from icalendar.enums import TRANSP
 
+from app.errors import UserFacingError
 from app.schemas.letter import Deadline, LetterAnalysis
 
 logger = logging.getLogger(__name__)
@@ -35,13 +36,12 @@ REMINDER_HOUR = 9
 UID_DOMAIN = "kirje.invalid"
 
 
-class NoDeadlinesError(Exception):
+class NoDeadlinesError(UserFacingError):
     """The analysis has no verified deadline, so there is nothing to put in a calendar."""
 
     def __init__(self) -> None:
-        """Store the message that is shown to the user."""
-        self.user_message = "The letter has no confirmed deadlines to add to a calendar."
-        super().__init__(self.user_message)
+        """Use the one message this error ever has."""
+        super().__init__("The letter has no confirmed deadlines to add to a calendar.")
 
 
 def build_calendar(
@@ -52,14 +52,17 @@ def build_calendar(
     `created_at` is written as each event's DTSTAMP; the caller passes the current time.
     Raises NoDeadlinesError if no deadline is verified.
     """
-    deadlines = [deadline for deadline in analysis.deadlines if deadline.source.verified]
-    if not deadlines:
+    # With their indexes in analysis.deadlines, which required_actions refer to.
+    verified = [
+        (index, deadline)
+        for index, deadline in enumerate(analysis.deadlines)
+        if deadline.source.verified
+    ]
+    if not verified:
         raise NoDeadlinesError
 
     events: dict[str, Event] = {}
-    for index, deadline in enumerate(analysis.deadlines):
-        if not deadline.source.verified:
-            continue
+    for index, deadline in verified:
         uid = event_uid(deadline)
         # The same deadline listed twice would give two events with one UID, which a
         # calendar treats as one event anyway.
@@ -86,7 +89,7 @@ def build_calendar(
         "Calendar built",
         extra={
             "calendar_events": len(events),
-            "unverified_deadlines_skipped": len(analysis.deadlines) - len(deadlines),
+            "unverified_deadlines_skipped": len(analysis.deadlines) - len(verified),
             "reminder_days_before": reminder_days_before,
         },
     )

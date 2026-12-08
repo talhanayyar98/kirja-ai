@@ -5,11 +5,13 @@
  *
  * Always shown with the backend's review notice: the text is an AI draft to check.
  */
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/common/Button";
+import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
+import { NOTICE_STYLE } from "@/components/common/styles";
 import {
   draftReply,
   errorMessage,
@@ -18,6 +20,7 @@ import {
   type Redaction,
   type ReplyDraft,
 } from "@/lib/api-client";
+import { useCancelOnUnmount } from "@/lib/use-cancel-on-unmount";
 
 type DraftState =
   | { kind: "idle" }
@@ -39,14 +42,10 @@ export function ReplyDraftPanel({
   outputLanguage,
 }: ReplyDraftPanelProps) {
   const [state, setState] = useState<DraftState>({ kind: "idle" });
-  const requestRef = useRef<AbortController | null>(null);
-
-  // Leaving the page cancels the request, as on the upload page.
-  useEffect(() => () => requestRef.current?.abort(), []);
+  const startRequest = useCancelOnUnmount();
 
   async function handleClick() {
-    const controller = new AbortController();
-    requestRef.current = controller;
+    const controller = startRequest();
     setState({ kind: "writing" });
     try {
       const draft = await draftReply(redactedText, analysis, outputLanguage, controller.signal);
@@ -77,11 +76,7 @@ export function ReplyDraftPanel({
           />
         )}
       </div>
-      {state.kind === "failed" && (
-        <p role="alert" className="text-red-700 dark:text-red-400">
-          {state.message}
-        </p>
-      )}
+      {state.kind === "failed" && <ErrorAlert message={state.message} />}
     </Section>
   );
 }
@@ -95,11 +90,7 @@ type DraftViewProps = {
 function DraftView({ draft, redactions, outputLanguage }: DraftViewProps) {
   return (
     <>
-      <p
-        lang={outputLanguage}
-        dir="auto"
-        className="rounded border border-amber-700 bg-amber-50 px-3 py-2 text-amber-950 dark:bg-amber-950 dark:text-amber-100"
-      >
+      <p lang={outputLanguage} dir="auto" className={NOTICE_STYLE}>
         {draft.review_notice}
       </p>
       <DraftText text={draft.finnish} lang="fi" redactions={redactions} />

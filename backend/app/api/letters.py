@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app import pipeline
 from app.api.dependencies import get_llm_provider, get_redactor
+from app.api.errors import ai_service_failed
 from app.config import Settings, get_settings
 from app.intake.errors import (
     FileTooLargeError,
@@ -74,9 +75,7 @@ def analyze_letter(
     except IntakeError as error:
         raise HTTPException(status_code=_status_for(error), detail=error.user_message) from error
     except LlmError as error:
-        # 502 Bad Gateway: this server worked, but the service it depends on did not
-        # give a usable answer. The user's file was fine.
-        raise HTTPException(status_code=502, detail=error.user_message) from error
+        raise ai_service_failed(error) from error
 
 
 def _status_for(error: IntakeError) -> int:

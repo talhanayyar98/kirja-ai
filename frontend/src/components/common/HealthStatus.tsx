@@ -56,22 +56,23 @@ function StatusDetails({ state }: { state: HealthState }) {
     <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
       <dt>Overall</dt>
       <dd>
-        <StatusBadge healthy={state.health.status === "ok"} label={state.health.status} />
+        <StatusBadge status={state.health.status} />
       </dd>
       <dt>Database</dt>
       <dd>
-        <StatusBadge healthy={state.health.db === "ok"} label={state.health.db} />
+        <StatusBadge status={state.health.db} />
       </dd>
     </dl>
   );
 }
 
-/** The label is always visible text, so the state never depends on colour alone. */
-function StatusBadge({ healthy, label }: { healthy: boolean; label: string }) {
-  const colours = healthy
-    ? "bg-green-100 text-green-900 border-green-700"
-    : "bg-red-100 text-red-900 border-red-700";
+/** The status is always visible text, so the state never depends on colour alone. */
+function StatusBadge({ status }: { status: HealthResponse["status"] | HealthResponse["db"] }) {
+  const colours =
+    status === "ok"
+      ? "bg-green-100 text-green-900 border-green-700"
+      : "bg-red-100 text-red-900 border-red-700";
   return (
-    <span className={`rounded border px-2 py-0.5 text-sm font-medium ${colours}`}>{label}</span>
+    <span className={`rounded border px-2 py-0.5 text-sm font-medium ${colours}`}>{status}</span>
   );
 }

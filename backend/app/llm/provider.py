@@ -16,9 +16,10 @@ from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ValidationError
+from pydantic_core import ErrorDetails
 
 from app.llm.errors import InvalidLlmOutputError
-from app.llm.prompt_files import render_prompt
+from app.llm.prompt_files import bullet_list, render_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +32,10 @@ class Prompt:
 
     system: str
     user: str
+
+    def with_note(self, note: str) -> "Prompt":
+        """The same prompt with `note` added after the request, as a paragraph of its own."""
+        return Prompt(system=self.system, user=f"{self.user}\n\n{note}")
 
 
 @dataclass(frozen=True)
@@ -95,11 +100,14 @@ def _describe_errors(error: ValidationError) -> str:
     The value is left out because it is text derived from the letter. The model does not
     need it, since it can see its own previous answer.
     """
-    lines = [
-        f"- {_location(detail['loc'])}: {detail['msg']}"
-        for detail in error.errors(include_url=False, include_context=False, include_input=False)
-    ]
-    return "\n".join(lines)
+    return bullet_list(
+        f"{_location(detail['loc'])}: {detail['msg']}" for detail in _error_details(error)
+    )
+
+
+def _error_details(error: ValidationError) -> list[ErrorDetails]:
+    """Each problem's location, message and type, without the value that caused it."""
+    return error.errors(include_url=False, include_context=False, include_input=False)
 
 
 def _location(path: tuple[int | str, ...]) -> str:
@@ -109,7 +117,7 @@ def _location(path: tuple[int | str, ...]) -> str:
 
 def _log_validation_failure(message: str, error: ValidationError) -> None:
     """Log which fields failed. Locations and error types only: never values."""
-    details = error.errors(include_url=False, include_context=False, include_input=False)
+    details = _error_details(error)
     logger.warning(
         message,
         extra={

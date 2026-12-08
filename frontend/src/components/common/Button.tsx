@@ -1,4 +1,4 @@
-/** The app's main button. Links and "show in letter" look like links instead. */
+/** The app's main button. Links look like links, and so does LinkButton ("Show in letter"). */
 import type { ComponentProps } from "react";
 
 export function Button(props: Omit<ComponentProps<"button">, "className">) {

@@ -9,6 +9,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/common/Button";
+import { ErrorAlert } from "@/components/common/ErrorAlert";
 import {
   createCalendar,
   errorMessage,
@@ -57,11 +58,7 @@ export function CalendarDownload({ analysis, redactions }: CalendarDownloadProps
         </label>
       )}
       <Button onClick={handleClick}>Add deadlines to calendar (.ics)</Button>
-      {error !== null && (
-        <p role="alert" className="text-red-700 dark:text-red-400">
-          {error}
-        </p>
-      )}
+      {error !== null && <ErrorAlert message={error} />}
     </div>
   );
 }

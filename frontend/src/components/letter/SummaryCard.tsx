@@ -7,6 +7,7 @@
  */
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
+import { NOTICE_STYLE } from "@/components/common/styles";
 import type {
   AnalyzeLetterResponse,
   LetterAnalysis,
@@ -83,10 +84,7 @@ function WarningList({ warnings }: { warnings: AnalyzeLetterResponse["warnings"]
   return (
     <ul className="flex flex-col gap-2">
       {warnings.map((warning) => (
-        <li
-          key={warning.code}
-          className="rounded border border-amber-700 bg-amber-50 px-3 py-2 text-amber-950 dark:bg-amber-950 dark:text-amber-100"
-        >
+        <li key={warning.code} className={NOTICE_STYLE}>
           {/* The word "Warning" carries the meaning, so it never depends on colour. */}
           <span className="font-semibold">Warning: </span>
           {warning.message}
@@ -108,12 +106,9 @@ function describeTextSource(response: AnalyzeLetterResponse): string {
 }
 
 function describeRedactions(counts: AnalyzeLetterResponse["redaction_counts"]): string {
-  const parts: string[] = [];
-  for (const [type, count] of Object.entries(counts)) {
-    if (count > 0) {
-      parts.push(`${count} ${labelFor(type, count)}`);
-    }
-  }
+  const parts = Object.entries(counts)
+    .filter(([, count]) => count > 0)
+    .map(([type, count]) => `${count} ${labelFor(type, count)}`);
   return parts.length === 0 ? "no personal data was detected" : parts.join(", ");
 }
 

@@ -16,6 +16,7 @@ import { AmountList } from "@/components/letter/AmountList";
 import { DeadlineList } from "@/components/letter/DeadlineList";
 import { LetterTextViewer, type LetterHighlight } from "@/components/letter/LetterTextViewer";
 import { ReplyDraftPanel } from "@/components/letter/ReplyDraftPanel";
+import type { LetterSectionProps } from "@/components/letter/section-props";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import { SummaryCard } from "@/components/letter/SummaryCard";
 import { UncertaintyList } from "@/components/letter/UncertaintyList";
@@ -63,33 +64,13 @@ function LetterResults({ letter }: { letter: CurrentLetter }) {
       <div className="flex min-w-0 flex-col gap-6">
         <SummaryCard response={response} outputLanguage={outputLanguage} />
         {analysis !== null && (
-          <>
-            <DeadlineList
-              analysis={analysis}
-              redactions={redactions}
-              outputLanguage={outputLanguage}
-              onShowInLetter={showInLetter}
-            />
-            <ActionChecklist
-              analysis={analysis}
-              redactions={redactions}
-              outputLanguage={outputLanguage}
-              onShowInLetter={showInLetter}
-            />
-            <AmountList
-              analysis={analysis}
-              redactions={redactions}
-              outputLanguage={outputLanguage}
-              onShowInLetter={showInLetter}
-            />
-            <UncertaintyList uncertainties={analysis.uncertainties} redactions={redactions} />
-            <ReplyDraftPanel
-              redactedText={letterText}
-              analysis={analysis}
-              redactions={redactions}
-              outputLanguage={outputLanguage}
-            />
-          </>
+          <AnalysisSections
+            letterText={letterText}
+            analysis={analysis}
+            redactions={redactions}
+            outputLanguage={outputLanguage}
+            onShowInLetter={showInLetter}
+          />
         )}
         <ChatPanel letter={letter} onShowInLetter={showInLetter} />
       </div>
@@ -100,5 +81,24 @@ function LetterResults({ letter }: { letter: CurrentLetter }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Everything that exists only when the letter had text to analyse. */
+function AnalysisSections({ letterText, ...props }: LetterSectionProps & { letterText: string }) {
+  const { analysis, redactions, outputLanguage } = props;
+  return (
+    <>
+      <DeadlineList {...props} />
+      <ActionChecklist {...props} />
+      <AmountList {...props} />
+      <UncertaintyList uncertainties={analysis.uncertainties} redactions={redactions} />
+      <ReplyDraftPanel
+        redactedText={letterText}
+        analysis={analysis}
+        redactions={redactions}
+        outputLanguage={outputLanguage}
+      />
+    </>
   );
 }

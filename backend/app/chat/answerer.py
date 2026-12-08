@@ -30,8 +30,8 @@ from app.chat.citation_check import check_citations, remove_citation_markers
 from app.chat.refusals import refusal_message
 from app.chat.sources import ChatSources
 from app.config import Settings
-from app.extraction.extractor import LANGUAGE_NAMES
-from app.llm.prompt_files import load_prompt, render_prompt
+from app.extraction.extractor import output_language_tag
+from app.llm.prompt_files import bullet_list, load_prompt, render_prompt
 from app.llm.provider import LlmProvider, Prompt
 from app.privacy.redactor import Redactor
 from app.retrieval.hybrid import HybridHit, relevant_hits
@@ -171,7 +171,7 @@ def build_user_message(
     every call. The tags let the system prompt say exactly which text is data.
     """
     return (
-        f"<output_language>{LANGUAGE_NAMES[output_language]}</output_language>\n\n"
+        f"{output_language_tag(output_language)}\n\n"
         f"<letter>\n{sources.letter_prompt_block()}\n</letter>\n\n"
         f"<guidance>\n{sources.guidance_prompt_block()}\n</guidance>\n\n"
         f"<conversation>\n{_conversation_block(history)}\n</conversation>\n\n"
@@ -219,10 +219,10 @@ def _with_citation_problems(
     """
     correction = render_prompt(
         CITATION_CORRECTION_PROMPT_FILE,
-        problems="\n".join(f"- {problem}" for problem in problems),
+        problems=bullet_list(problems),
         valid_ids=", ".join(f"[{source_id}]" for source_id in _sorted_ids(sources.ids)),
     )
-    return Prompt(system=prompt.system, user=f"{prompt.user}\n\n{correction}")
+    return prompt.with_note(correction)
 
 
 def _sorted_ids(ids: frozenset[str]) -> list[str]:

@@ -18,8 +18,9 @@ import time
 from collections import Counter
 from collections.abc import Callable
 
-from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+from app.api.errors import error_response
 
 LIMITED_PATHS = frozenset({"/letters/analyze", "/chat", "/actions/reply-draft"})
 WINDOW_SECONDS = 60
@@ -43,9 +44,9 @@ class RateLimitMiddleware:
         if scope["type"] == "http" and scope["path"] in LIMITED_PATHS:
             retry_after = self._seconds_to_wait(_client_address(scope))
             if retry_after is not None:
-                response = JSONResponse(
-                    {"detail": "Too many requests. Wait a minute and try again."},
-                    status_code=429,
+                response = error_response(
+                    429,
+                    "Too many requests. Wait a minute and try again.",
                     headers={"Retry-After": str(retry_after)},
                 )
                 await response(scope, receive, send)

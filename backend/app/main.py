@@ -70,8 +70,6 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
-    app.include_router(health.router)
-    app.include_router(letters.router)
-    app.include_router(chat.router)
-    app.include_router(actions.router)
+    for router in (health.router, letters.router, chat.router, actions.router):
+        app.include_router(router)
     return app

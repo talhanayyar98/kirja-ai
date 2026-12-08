@@ -27,6 +27,11 @@ LANGUAGE_NAMES: dict[OutputLanguage, str] = {
 }
 
 
+def output_language_tag(output_language: OutputLanguage) -> str:
+    """The <output_language> tag that opens every user message sent to the model."""
+    return f"<output_language>{LANGUAGE_NAMES[output_language]}</output_language>"
+
+
 def extract_letter(
     redacted_text: str, output_language: OutputLanguage, provider: LlmProvider
 ) -> LetterExtraction:
@@ -45,7 +50,4 @@ def build_user_message(redacted_text: str, output_language: OutputLanguage) -> s
     the letter (data) and which is instructions. Both values vary per request, so they
     go here and the system prompt stays the same on every call.
     """
-    return (
-        f"<output_language>{LANGUAGE_NAMES[output_language]}</output_language>\n\n"
-        f"<letter>\n{redacted_text}\n</letter>"
-    )
+    return f"{output_language_tag(output_language)}\n\n<letter>\n{redacted_text}\n</letter>"
