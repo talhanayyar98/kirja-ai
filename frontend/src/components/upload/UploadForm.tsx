@@ -8,13 +8,14 @@
  * can try again or pick another one.
  */
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/common/Button";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { UploadDropzone } from "@/components/upload/UploadDropzone";
 import { analyzeLetter, errorMessage, type OutputLanguage } from "@/lib/api-client";
 import { setCurrentLetter } from "@/lib/letter-store";
+import { useCancelOnUnmount } from "@/lib/use-cancel-on-unmount";
 
 // Typed as a Record so that a language added to the backend's OutputLanguage breaks the
 // type check here until it has a name. Each name is written in its own language, with
@@ -46,11 +47,7 @@ export function UploadForm() {
   const [file, setFile] = useState<File | null>(null);
   const [language, setLanguage] = useState<OutputLanguage>("en");
   const [state, setState] = useState<FormState>({ kind: "idle" });
-  const requestRef = useRef<AbortController | null>(null);
-
-  // If the user leaves the page mid-request, cancel it: otherwise its answer would
-  // still arrive and send them to /letter.
-  useEffect(() => () => requestRef.current?.abort(), []);
+  const startRequest = useCancelOnUnmount();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,8 +55,7 @@ export function UploadForm() {
       setState({ kind: "failed", message: "Choose a letter to analyse first." });
       return;
     }
-    const controller = new AbortController();
-    requestRef.current = controller;
+    const controller = startRequest();
     setState({ kind: "analysing", startedAt: Date.now() });
     try {
       const response = await analyzeLetter(file, language, controller.signal);

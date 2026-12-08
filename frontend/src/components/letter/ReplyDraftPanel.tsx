@@ -5,7 +5,7 @@
  *
  * Always shown with the backend's review notice: the text is an AI draft to check.
  */
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/common/Button";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
@@ -20,6 +20,7 @@ import {
   type Redaction,
   type ReplyDraft,
 } from "@/lib/api-client";
+import { useCancelOnUnmount } from "@/lib/use-cancel-on-unmount";
 
 type DraftState =
   | { kind: "idle" }
@@ -41,14 +42,10 @@ export function ReplyDraftPanel({
   outputLanguage,
 }: ReplyDraftPanelProps) {
   const [state, setState] = useState<DraftState>({ kind: "idle" });
-  const requestRef = useRef<AbortController | null>(null);
-
-  // Leaving the page cancels the request, as on the upload page.
-  useEffect(() => () => requestRef.current?.abort(), []);
+  const startRequest = useCancelOnUnmount();
 
   async function handleClick() {
-    const controller = new AbortController();
-    requestRef.current = controller;
+    const controller = startRequest();
     setState({ kind: "writing" });
     try {
       const draft = await draftReply(redactedText, analysis, outputLanguage, controller.signal);
