@@ -5,14 +5,11 @@ says what went wrong, never what the letter or the model's answer contained. The
 layer decides the status code, so this package stays free of HTTP concerns.
 """
 
+from app.errors import UserFacingError
 
-class LlmError(Exception):
+
+class LlmError(UserFacingError):
     """Base class: the LLM step failed, for a reason the user cannot fix by changing the file."""
-
-    def __init__(self, user_message: str) -> None:
-        """Store the message that is shown to the user."""
-        super().__init__(user_message)
-        self.user_message = user_message
 
 
 class LlmUnavailableError(LlmError):

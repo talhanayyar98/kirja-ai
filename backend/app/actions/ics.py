@@ -26,6 +26,7 @@ import logging
 from icalendar import Alarm, Calendar, Event
 from icalendar.enums import TRANSP
 
+from app.errors import UserFacingError
 from app.schemas.letter import Deadline, LetterAnalysis
 
 logger = logging.getLogger(__name__)
@@ -35,13 +36,12 @@ REMINDER_HOUR = 9
 UID_DOMAIN = "kirje.invalid"
 
 
-class NoDeadlinesError(Exception):
+class NoDeadlinesError(UserFacingError):
     """The analysis has no verified deadline, so there is nothing to put in a calendar."""
 
     def __init__(self) -> None:
-        """Store the message that is shown to the user."""
-        self.user_message = "The letter has no confirmed deadlines to add to a calendar."
-        super().__init__(self.user_message)
+        """Use the one message this error ever has."""
+        super().__init__("The letter has no confirmed deadlines to add to a calendar.")
 
 
 def build_calendar(

@@ -5,14 +5,11 @@ with the file, never the file's contents. The HTTP layer (api/letters.py) decide
 status code each error maps to, so this package stays free of HTTP concerns.
 """
 
+from app.errors import UserFacingError
 
-class IntakeError(Exception):
+
+class IntakeError(UserFacingError):
     """Base class: the upload cannot be turned into text, for a reason the user can fix."""
-
-    def __init__(self, user_message: str) -> None:
-        """Store the message that is shown to the user."""
-        super().__init__(user_message)
-        self.user_message = user_message
 
 
 class FileTooLargeError(IntakeError):
