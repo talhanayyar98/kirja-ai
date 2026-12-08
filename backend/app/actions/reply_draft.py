@@ -25,7 +25,7 @@ import logging
 from app.actions.analysis_texts import all_texts, map_texts
 from app.actions.draft_check import check_draft
 from app.actions.review_notices import REVIEW_NOTICES
-from app.extraction.extractor import LANGUAGE_NAMES
+from app.extraction.extractor import output_language_tag
 from app.llm.errors import InvalidLlmOutputError
 from app.llm.prompt_files import load_prompt, render_prompt
 from app.llm.provider import LlmProvider, Prompt
@@ -90,7 +90,7 @@ def build_user_message(analysis: LetterAnalysis, output_language: OutputLanguage
     its fields. Everything that varies goes here, so the system prompt never changes.
     """
     return (
-        f"<output_language>{LANGUAGE_NAMES[output_language]}</output_language>\n\n"
+        f"{output_language_tag(output_language)}\n\n"
         f"<analysis>\n{analysis.model_dump_json(indent=2)}\n</analysis>"
     )
 

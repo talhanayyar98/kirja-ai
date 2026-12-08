@@ -30,7 +30,7 @@ from app.chat.citation_check import check_citations, remove_citation_markers
 from app.chat.refusals import refusal_message
 from app.chat.sources import ChatSources
 from app.config import Settings
-from app.extraction.extractor import LANGUAGE_NAMES
+from app.extraction.extractor import output_language_tag
 from app.llm.prompt_files import load_prompt, render_prompt
 from app.llm.provider import LlmProvider, Prompt
 from app.privacy.redactor import Redactor
@@ -171,7 +171,7 @@ def build_user_message(
     every call. The tags let the system prompt say exactly which text is data.
     """
     return (
-        f"<output_language>{LANGUAGE_NAMES[output_language]}</output_language>\n\n"
+        f"{output_language_tag(output_language)}\n\n"
         f"<letter>\n{sources.letter_prompt_block()}\n</letter>\n\n"
         f"<guidance>\n{sources.guidance_prompt_block()}\n</guidance>\n\n"
         f"<conversation>\n{_conversation_block(history)}\n</conversation>\n\n"
