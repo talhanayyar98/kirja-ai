@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from "react";
 
+import { LinkButton } from "@/components/common/LinkButton";
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
 import type { Redaction } from "@/lib/api-client";
@@ -61,13 +62,7 @@ export function LetterTextViewer({ text, redactions, highlight }: LetterTextView
         )}
       </div>
       {highlight !== null && (
-        <button
-          type="button"
-          onClick={() => highlight.trigger.focus()}
-          className="self-start text-sm text-blue-700 underline dark:text-blue-400"
-        >
-          Back to where you were
-        </button>
+        <LinkButton onClick={() => highlight.trigger.focus()}>Back to where you were</LinkButton>
       )}
     </Section>
   );

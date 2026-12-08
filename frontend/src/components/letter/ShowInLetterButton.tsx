@@ -3,6 +3,7 @@
  *
  * A button, because it changes what the page shows instead of opening another page.
  */
+import { LinkButton } from "@/components/common/LinkButton";
 import type { Redaction } from "@/lib/api-client";
 import type { LetterTarget } from "@/lib/letter-text";
 import { restoreText } from "@/lib/placeholders";
@@ -18,16 +19,12 @@ type ShowInLetterButtonProps = {
 
 export function ShowInLetterButton({ quote, redactions, onShow }: ShowInLetterButtonProps) {
   return (
-    <button
-      type="button"
-      onClick={(event) => onShow({ kind: "quote", text: quote }, event.currentTarget)}
-      className="self-start text-sm text-blue-700 underline dark:text-blue-400"
-    >
+    <LinkButton onClick={(event) => onShow({ kind: "quote", text: quote }, event.currentTarget)}>
       Show in letter
       {/* Without the quote, a screen reader's list of buttons would repeat one name. */}
       <span lang="fi" className="sr-only">
         {restoreText(quote, redactions)}
       </span>
-    </button>
+    </LinkButton>
   );
 }
