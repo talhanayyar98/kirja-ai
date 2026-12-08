@@ -15,6 +15,8 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.api.errors import error_response
+
 _METHODS_WITH_BODY = frozenset({"POST", "PUT", "PATCH"})
 
 
@@ -43,16 +45,13 @@ class BodySizeLimitMiddleware:
         content_length = headers.get("content-length")
         if content_length is None:
             if "transfer-encoding" in headers:
-                return _error(411, "Uploads must declare their size (Content-Length header).")
+                return error_response(
+                    411, "Uploads must declare their size (Content-Length header)."
+                )
             # Neither header means the request has no body at all.
             return None
         if not content_length.isdigit():
-            return _error(400, "The Content-Length header is not a valid number.")
+            return error_response(400, "The Content-Length header is not a valid number.")
         if int(content_length) > self.max_body_bytes:
-            return _error(413, "The upload is too large.")
+            return error_response(413, "The upload is too large.")
         return None
-
-
-def _error(status_code: int, message: str) -> JSONResponse:
-    """An error in the same {"detail": ...} shape FastAPI uses for its own errors."""
-    return JSONResponse({"detail": message}, status_code=status_code)
