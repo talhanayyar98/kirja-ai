@@ -18,7 +18,7 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from app.llm.errors import InvalidLlmOutputError
-from app.llm.prompt_files import render_prompt
+from app.llm.prompt_files import bullet_list, render_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -99,11 +99,10 @@ def _describe_errors(error: ValidationError) -> str:
     The value is left out because it is text derived from the letter. The model does not
     need it, since it can see its own previous answer.
     """
-    lines = [
-        f"- {_location(detail['loc'])}: {detail['msg']}"
+    return bullet_list(
+        f"{_location(detail['loc'])}: {detail['msg']}"
         for detail in error.errors(include_url=False, include_context=False, include_input=False)
-    ]
-    return "\n".join(lines)
+    )
 
 
 def _location(path: tuple[int | str, ...]) -> str:

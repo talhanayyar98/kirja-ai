@@ -27,7 +27,7 @@ from app.actions.draft_check import check_draft
 from app.actions.review_notices import REVIEW_NOTICES
 from app.extraction.extractor import output_language_tag
 from app.llm.errors import InvalidLlmOutputError
-from app.llm.prompt_files import load_prompt, render_prompt
+from app.llm.prompt_files import bullet_list, load_prompt, render_prompt
 from app.llm.provider import LlmProvider, Prompt
 from app.privacy.redactor import Redactor
 from app.schemas.actions import (
@@ -137,7 +137,5 @@ def _with_problems(prompt: Prompt, problems: list[str]) -> Prompt:
     The previous draft itself is not shown, as for the chat's citations: the model
     writes again from the same analysis, and only needs to know what to avoid.
     """
-    correction = render_prompt(
-        DRAFT_CORRECTION_PROMPT_FILE, problems="\n".join(f"- {problem}" for problem in problems)
-    )
+    correction = render_prompt(DRAFT_CORRECTION_PROMPT_FILE, problems=bullet_list(problems))
     return prompt.with_note(correction)
