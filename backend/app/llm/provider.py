@@ -32,6 +32,10 @@ class Prompt:
     system: str
     user: str
 
+    def with_note(self, note: str) -> "Prompt":
+        """The same prompt with `note` added after the request, as a paragraph of its own."""
+        return Prompt(system=self.system, user=f"{self.user}\n\n{note}")
+
 
 @dataclass(frozen=True)
 class Turn:

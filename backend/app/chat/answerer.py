@@ -222,7 +222,7 @@ def _with_citation_problems(
         problems="\n".join(f"- {problem}" for problem in problems),
         valid_ids=", ".join(f"[{source_id}]" for source_id in _sorted_ids(sources.ids)),
     )
-    return Prompt(system=prompt.system, user=f"{prompt.user}\n\n{correction}")
+    return prompt.with_note(correction)
 
 
 def _sorted_ids(ids: frozenset[str]) -> list[str]:

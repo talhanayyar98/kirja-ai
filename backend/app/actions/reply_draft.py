@@ -140,4 +140,4 @@ def _with_problems(prompt: Prompt, problems: list[str]) -> Prompt:
     correction = render_prompt(
         DRAFT_CORRECTION_PROMPT_FILE, problems="\n".join(f"- {problem}" for problem in problems)
     )
-    return Prompt(system=prompt.system, user=f"{prompt.user}\n\n{correction}")
+    return prompt.with_note(correction)
