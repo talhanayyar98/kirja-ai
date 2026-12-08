@@ -7,6 +7,7 @@
  */
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
+import { NOTICE_STYLE } from "@/components/common/styles";
 import type {
   AnalyzeLetterResponse,
   LetterAnalysis,
@@ -83,10 +84,7 @@ function WarningList({ warnings }: { warnings: AnalyzeLetterResponse["warnings"]
   return (
     <ul className="flex flex-col gap-2">
       {warnings.map((warning) => (
-        <li
-          key={warning.code}
-          className="rounded border border-amber-700 bg-amber-50 px-3 py-2 text-amber-950 dark:bg-amber-950 dark:text-amber-100"
-        >
+        <li key={warning.code} className={NOTICE_STYLE}>
           {/* The word "Warning" carries the meaning, so it never depends on colour. */}
           <span className="font-semibold">Warning: </span>
           {warning.message}

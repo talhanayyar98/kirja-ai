@@ -6,6 +6,7 @@
  */
 import { CitationChip } from "@/components/chat/CitationChip";
 import { RestoredText } from "@/components/common/RestoredText";
+import { NOTICE_STYLE } from "@/components/common/styles";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import type { ChatAnswer, Citation, OutputLanguage, Redaction } from "@/lib/api-client";
 import { formatDate } from "@/lib/dates";
@@ -29,7 +30,7 @@ export function AnswerView({
 }: AnswerViewProps) {
   if (answer.refused) {
     return (
-      <div className="rounded border border-amber-700 bg-amber-50 px-3 py-2 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+      <div className={NOTICE_STYLE}>
         <p className="font-semibold">No answer found</p>
         <p lang={outputLanguage} dir="auto">
           <RestoredText text={answer.answer} redactions={redactions} />

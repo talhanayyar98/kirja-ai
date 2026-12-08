@@ -11,6 +11,7 @@ import { Button } from "@/components/common/Button";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
+import { NOTICE_STYLE } from "@/components/common/styles";
 import {
   draftReply,
   errorMessage,
@@ -92,11 +93,7 @@ type DraftViewProps = {
 function DraftView({ draft, redactions, outputLanguage }: DraftViewProps) {
   return (
     <>
-      <p
-        lang={outputLanguage}
-        dir="auto"
-        className="rounded border border-amber-700 bg-amber-50 px-3 py-2 text-amber-950 dark:bg-amber-950 dark:text-amber-100"
-      >
+      <p lang={outputLanguage} dir="auto" className={NOTICE_STYLE}>
         {draft.review_notice}
       </p>
       <DraftText text={draft.finnish} lang="fi" redactions={redactions} />
