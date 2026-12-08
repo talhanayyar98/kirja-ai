@@ -17,6 +17,7 @@ from app.api.dependencies import (
     get_redactor,
     get_source_licences,
 )
+from app.api.errors import ai_service_failed
 from app.chat.answerer import Search, answer_question
 from app.config import Settings, get_settings
 from app.llm.errors import LlmError
@@ -68,6 +69,4 @@ def chat(
             detail="The guidance database is not available right now. Try again later.",
         ) from error
     except LlmError as error:
-        # 502 Bad Gateway, as for letter analysis: the service this one depends on
-        # did not give a usable answer.
-        raise HTTPException(status_code=502, detail=error.user_message) from error
+        raise ai_service_failed(error) from error

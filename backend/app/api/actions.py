@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from app.actions.ics import NoDeadlinesError, build_calendar
 from app.actions.reply_draft import write_reply_draft
 from app.api.dependencies import get_llm_provider, get_redactor
+from app.api.errors import ai_service_failed
 from app.config import Settings, get_settings
 from app.llm.errors import LlmError
 from app.llm.provider import LlmProvider
@@ -78,6 +79,4 @@ def reply_draft(
     try:
         return write_reply_draft(request, llm=llm, redactor=redactor)
     except LlmError as error:
-        # 502 Bad Gateway, as for analysis and chat: the service this one depends on did
-        # not give a usable answer.
-        raise HTTPException(status_code=502, detail=error.user_message) from error
+        raise ai_service_failed(error) from error
