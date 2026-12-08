@@ -106,12 +106,9 @@ function describeTextSource(response: AnalyzeLetterResponse): string {
 }
 
 function describeRedactions(counts: AnalyzeLetterResponse["redaction_counts"]): string {
-  const parts: string[] = [];
-  for (const [type, count] of Object.entries(counts)) {
-    if (count > 0) {
-      parts.push(`${count} ${labelFor(type, count)}`);
-    }
-  }
+  const parts = Object.entries(counts)
+    .filter(([, count]) => count > 0)
+    .map(([type, count]) => `${count} ${labelFor(type, count)}`);
   return parts.length === 0 ? "no personal data was detected" : parts.join(", ");
 }
 
