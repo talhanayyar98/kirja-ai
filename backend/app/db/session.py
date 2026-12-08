@@ -1,10 +1,10 @@
 """Database connections for the backend.
 
-Phase 0 only needs a reachability check and the migration runner, so this module opens
-short-lived connections. A connection pool will replace `connect` once retrieval
-(Phase 4) runs real queries on every request; until then a pool would be unused weight.
-We use psycopg with plain SQL (no ORM) so every query the app runs is visible and easy
-to explain.
+Every connection is short-lived: the health check, each knowledge-base search
+(api/dependencies.py), the ingester and the migration runner open one and close it when
+done. No pool, because a search is followed by an LLM call that takes seconds, next to
+which the few milliseconds of connecting do not matter. We use psycopg with plain SQL
+(no ORM) so every query the app runs is visible and easy to explain.
 """
 
 import logging
