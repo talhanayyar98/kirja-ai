@@ -14,6 +14,9 @@ import { useState, type ChangeEvent, type DragEvent } from "react";
 // the real type by the file's content (magic bytes), so nothing is validated here.
 const ACCEPTED_TYPES = "application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg";
 
+const BYTES_PER_KB = 1024;
+const BYTES_PER_MB = 1024 * BYTES_PER_KB;
+
 type UploadDropzoneProps = {
   file: File | null;
   onFileChange: (file: File) => void;
@@ -103,9 +106,10 @@ export function UploadDropzone({ file, onFileChange, disabled }: UploadDropzoneP
   );
 }
 
+/** 2048 -> "2 KB", 3_250_000 -> "3.1 MB". Never "0 KB", which would look like an empty file. */
 function formatSize(bytes: number): string {
-  if (bytes < 1024 * 1024) {
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  if (bytes < BYTES_PER_MB) {
+    return `${Math.max(1, Math.round(bytes / BYTES_PER_KB))} KB`;
   }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / BYTES_PER_MB).toFixed(1)} MB`;
 }
