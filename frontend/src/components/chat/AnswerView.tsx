@@ -5,8 +5,9 @@
  * "I can't answer this" is never mistaken for advice.
  */
 import { CitationChip } from "@/components/chat/CitationChip";
+import { ChevronRightIcon, QuestionIcon } from "@/components/common/icons";
 import { RestoredText } from "@/components/common/RestoredText";
-import { NOTICE_STYLE } from "@/components/common/styles";
+import { LINK_STYLE, NOTICE_STYLE } from "@/components/common/styles";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import type { ChatAnswer, Citation, OutputLanguage, Redaction } from "@/lib/api-client";
 import { formatDate } from "@/lib/dates";
@@ -31,7 +32,10 @@ export function AnswerView({
   if (answer.refused) {
     return (
       <div className={NOTICE_STYLE}>
-        <p className="font-semibold">No answer found</p>
+        <p className="flex items-center gap-1.5 font-semibold">
+          <QuestionIcon className="size-4.5" />
+          No answer found
+        </p>
         <p lang={outputLanguage} dir="auto">
           <RestoredText text={answer.answer} redactions={redactions} />
         </p>
@@ -42,8 +46,8 @@ export function AnswerView({
   // Odd positions are citation IDs, even positions the text between them.
   const parts = answer.answer.split(CITATION_MARKER);
   return (
-    <div className="flex flex-col gap-3">
-      <p lang={outputLanguage} dir="auto" className="whitespace-pre-wrap">
+    <div className="flex flex-col gap-3 rounded-2xl rounded-tl-md bg-slate-50 px-4 py-3 ring-1 ring-slate-200/80 ring-inset dark:bg-slate-800/50 dark:ring-slate-700/60">
+      <p lang={outputLanguage} dir="auto" className="leading-relaxed whitespace-pre-wrap">
         {parts.map((part, index) => {
           const citation = index % 2 === 1 && answer.citations.find(({ id }) => id === part);
           return citation ? (
@@ -69,14 +73,18 @@ type SourceListProps = {
  */
 function SourceList({ citations, redactions }: SourceListProps) {
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer">Sources ({citations.length})</summary>
-      <ul className="mt-2 flex flex-col gap-3">
+    <details className="group text-sm">
+      {/* The browser's own triangle is replaced by a chevron that turns when open. */}
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded font-medium text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-slate-400 dark:hover:text-slate-100 [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" />
+        Sources ({citations.length})
+      </summary>
+      <ul className="mt-3 flex flex-col gap-3">
         {citations.map((citation) => (
           <li key={citation.id}>
             {citation.source_type === "letter" ? (
               <p>
-                <strong>{citation.id}</strong> Your letter:{" "}
+                <SourceId id={citation.id} /> Your letter:{" "}
                 <q lang="fi">
                   <RestoredText text={citation.text} redactions={redactions} />
                 </q>
@@ -84,20 +92,15 @@ function SourceList({ citations, redactions }: SourceListProps) {
             ) : (
               <>
                 <p>
-                  <strong>{citation.id}</strong> {citation.organisation}:{" "}
-                  <a
-                    href={citation.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-blue-700 underline dark:text-blue-400"
-                  >
+                  <SourceId id={citation.id} /> {citation.organisation}:{" "}
+                  <a href={citation.url} target="_blank" rel="noreferrer" className={LINK_STYLE}>
                     {citation.heading_path}
                   </a>
                 </p>
-                <blockquote className="my-1 border-l-2 border-neutral-400 pl-3 whitespace-pre-wrap">
+                <blockquote className="my-1.5 border-l-2 border-brand-300 pl-3 whitespace-pre-wrap text-slate-700 dark:border-brand-700 dark:text-slate-300">
                   {citation.text}
                 </blockquote>
-                <p className="text-neutral-700 dark:text-neutral-300">
+                <p className="text-slate-600 dark:text-slate-400">
                   Excerpt, read on {formatDate(citation.fetched_at)}. Licence:{" "}
                   {citation.licence ?? "not stated"}
                 </p>
@@ -107,5 +110,14 @@ function SourceList({ citations, redactions }: SourceListProps) {
         ))}
       </ul>
     </details>
+  );
+}
+
+/** The marker a source is cited with in the answer, as the chip there shows it. */
+function SourceId({ id }: { id: string }) {
+  return (
+    <strong className="rounded bg-slate-200/70 px-1.5 py-0.5 text-xs dark:bg-slate-700">
+      {id}
+    </strong>
   );
 }

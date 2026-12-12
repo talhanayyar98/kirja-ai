@@ -5,6 +5,9 @@
  * hidden from the AI, and repeats the backend's warnings (such as low OCR confidence),
  * because they tell the user how far to trust everything below.
  */
+import type { ReactNode } from "react";
+
+import { FileIcon, LockIcon, SparklesIcon } from "@/components/common/icons";
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
 import { NOTICE_STYLE } from "@/components/common/styles";
@@ -35,7 +38,7 @@ type SummaryCardProps = {
 export function SummaryCard({ response, outputLanguage }: SummaryCardProps) {
   const { analysis, redactions } = response;
   return (
-    <Section title="Summary">
+    <Section title="Summary" icon={<SparklesIcon />} tone="brand">
       {analysis === null ? (
         <p>There is no summary, because no text was found in the file.</p>
       ) : (
@@ -43,17 +46,19 @@ export function SummaryCard({ response, outputLanguage }: SummaryCardProps) {
           <SenderLine analysis={analysis} redactions={redactions} />
           {/* The summary is written in the chosen language. lang lets screen readers
               pronounce it correctly; dir="auto" lays out Arabic right to left. */}
-          <p lang={outputLanguage} dir="auto" className="text-lg">
+          <p lang={outputLanguage} dir="auto" className="text-lg leading-relaxed">
             <RestoredText text={analysis.summary} redactions={redactions} />
           </p>
         </>
       )}
       <WarningList warnings={response.warnings} />
-      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-        <dt className="font-medium">Text read from</dt>
-        <dd>{describeTextSource(response)}</dd>
-        <dt className="font-medium">Hidden from the AI</dt>
-        <dd>{describeRedactions(response.redaction_counts)}</dd>
+      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        <Fact icon={<FileIcon className="size-4" />} term="Text read from">
+          {describeTextSource(response)}
+        </Fact>
+        <Fact icon={<LockIcon className="size-4" />} term="Hidden from the AI">
+          {describeRedactions(response.redaction_counts)}
+        </Fact>
       </dl>
     </Section>
   );
@@ -71,9 +76,36 @@ function SenderLine({ analysis, redactions }: SenderLineProps) {
     return null;
   }
   return (
-    <p dir="auto" className="text-neutral-700 dark:text-neutral-300">
-      <RestoredText text={parts.join(" · ")} redactions={redactions} />
-    </p>
+    <ul className="flex flex-wrap gap-2">
+      {parts.map((part, index) => (
+        <li
+          key={index}
+          dir="auto"
+          className="rounded-full bg-brand-50 px-3 py-1 text-sm font-medium text-brand-800 ring-1 ring-brand-200 ring-inset dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/30"
+        >
+          <RestoredText text={part} redactions={redactions} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type FactProps = {
+  icon: ReactNode;
+  term: string;
+  children: ReactNode;
+};
+
+/** One term and its value in the summary's facts. A <div> may group them inside a <dl>. */
+function Fact({ icon, term, children }: FactProps) {
+  return (
+    <div className="flex flex-col gap-1 rounded-xl bg-slate-50 px-3.5 py-3 ring-1 ring-slate-200/80 ring-inset dark:bg-slate-800/50 dark:ring-slate-700/60">
+      <dt className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-400">
+        {icon}
+        {term}
+      </dt>
+      <dd className="text-slate-900 dark:text-slate-100">{children}</dd>
+    </div>
   );
 }
 

@@ -4,12 +4,16 @@
  */
 import { useState } from "react";
 
+import { CalendarIcon } from "@/components/common/icons";
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
 import { CalendarDownload } from "@/components/letter/CalendarDownload";
 import type { LetterSectionProps } from "@/components/letter/section-props";
 import { ShowInLetterButton } from "@/components/letter/ShowInLetterButton";
-import { daysUntil, describeDaysLeft, formatDate } from "@/lib/dates";
+import { calendarPage, daysUntil, describeDaysLeft, formatDate } from "@/lib/dates";
+
+// A deadline this close, or already past, is shown in red.
+const URGENT_DAYS = 7;
 
 export function DeadlineList({
   analysis,
@@ -24,35 +28,68 @@ export function DeadlineList({
   const sorted = analysis.deadlines.toSorted((a, b) => a.date.localeCompare(b.date));
 
   return (
-    <Section title="Deadlines">
+    <Section title="Deadlines" icon={<CalendarIcon />} tone="rose">
       {sorted.length === 0 && <p>No confirmed deadlines in this letter.</p>}
-      <ul className="flex flex-col gap-4">
-        {sorted.map((deadline, index) => (
-          <li key={index} className="flex flex-col gap-1">
-            <p>
-              <time dateTime={deadline.date} className="text-lg font-semibold">
-                {formatDate(deadline.date)}
-              </time>{" "}
-              <DaysLeft days={daysUntil(deadline.date, now)} />
-            </p>
-            <p lang={outputLanguage} dir="auto">
-              <RestoredText text={deadline.description} redactions={redactions} />
-            </p>
-            <ShowInLetterButton
-              quote={deadline.source.text}
-              redactions={redactions}
-              onShow={onShowInLetter}
-            />
-          </li>
-        ))}
+      <ul className="flex flex-col gap-2">
+        {sorted.map((deadline, index) => {
+          const days = daysUntil(deadline.date, now);
+          return (
+            <li key={index} className="-mx-2 flex gap-4 rounded-xl p-2">
+              <CalendarPage isoDate={deadline.date} isUrgent={days <= URGENT_DAYS} />
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <time dateTime={deadline.date} className="text-lg font-semibold">
+                    {formatDate(deadline.date)}
+                  </time>
+                  <DaysLeft days={days} isUrgent={days <= URGENT_DAYS} />
+                </p>
+                <p lang={outputLanguage} dir="auto">
+                  <RestoredText text={deadline.description} redactions={redactions} />
+                </p>
+                <ShowInLetterButton
+                  quote={deadline.source.text}
+                  redactions={redactions}
+                  onShow={onShowInLetter}
+                />
+              </div>
+            </li>
+          );
+        })}
       </ul>
       {sorted.length > 0 && <CalendarDownload analysis={analysis} redactions={redactions} />}
     </Section>
   );
 }
 
+/** The date as a tear-off calendar page. A picture only: the <time> beside it says the date. */
+function CalendarPage({ isoDate, isUrgent }: { isoDate: string; isUrgent: boolean }) {
+  const { month, day } = calendarPage(isoDate);
+  const band = isUrgent ? "bg-rose-600" : "bg-brand-600";
+  return (
+    <span
+      aria-hidden="true"
+      className="flex w-14 shrink-0 flex-col self-start overflow-hidden rounded-xl bg-white text-center shadow-sm ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+    >
+      <span
+        className={`py-0.5 text-[0.7rem] font-semibold tracking-wider text-white uppercase ${band}`}
+      >
+        {month}
+      </span>
+      <span className="py-1 text-xl font-bold tabular-nums">{day}</span>
+    </span>
+  );
+}
+
 /** Red marks what is close or past; the words say the same, so colour is never needed. */
-function DaysLeft({ days }: { days: number }) {
-  const colour = days <= 7 ? "text-red-700 dark:text-red-400" : "";
-  return <span className={`font-medium ${colour}`}>({describeDaysLeft(days)})</span>;
+function DaysLeft({ days, isUrgent }: { days: number; isUrgent: boolean }) {
+  const colour = isUrgent
+    ? "bg-rose-100 text-rose-800 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-500/30"
+    : "bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700";
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-sm font-medium ring-1 ring-inset ${colour}`}>
+      {/* Heard as "15 March 2027, 93 days left" rather than as one run of numbers. */}
+      <span className="sr-only">, </span>
+      {describeDaysLeft(days)}
+    </span>
+  );
 }

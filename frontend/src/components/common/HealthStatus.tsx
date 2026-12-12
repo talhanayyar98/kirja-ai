@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from "react";
 
+import { SpinnerIcon } from "@/components/common/icons";
 import { errorMessage, getHealth, type HealthResponse } from "@/lib/api-client";
 
 type HealthState =
@@ -33,12 +34,16 @@ export function HealthStatus() {
   }, []);
 
   return (
-    <section aria-labelledby="health-heading" className="rounded-lg border border-neutral-300 p-4">
-      <h2 id="health-heading" className="text-lg font-medium">
+    // A small strip rather than a card: it matters when something is wrong, not otherwise.
+    <section
+      aria-labelledby="health-heading"
+      className="mx-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-2xl border border-slate-200/80 bg-white/70 px-5 py-2.5 text-sm shadow-xs backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/50"
+    >
+      <h2 id="health-heading" className="font-medium text-slate-600 dark:text-slate-400">
         System status
       </h2>
       {/* aria-live announces the result to screen readers when it replaces "Checking". */}
-      <div role="status" aria-live="polite" className="mt-3">
+      <div role="status" aria-live="polite">
         <StatusDetails state={state} />
       </div>
     </section>
@@ -47,32 +52,49 @@ export function HealthStatus() {
 
 function StatusDetails({ state }: { state: HealthState }) {
   if (state.kind === "checking") {
-    return <p>Checking the backend…</p>;
+    return (
+      <p className="flex items-center gap-2">
+        <SpinnerIcon className="size-4 text-brand-600" />
+        Checking the backend…
+      </p>
+    );
   }
   if (state.kind === "unreachable") {
     return <p className="text-red-700 dark:text-red-400">Backend unreachable: {state.message}</p>;
   }
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-      <dt>Overall</dt>
-      <dd>
-        <StatusBadge status={state.health.status} />
-      </dd>
-      <dt>Database</dt>
-      <dd>
-        <StatusBadge status={state.health.db} />
-      </dd>
+    <dl className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="flex items-center gap-2">
+        <dt>Overall</dt>
+        <dd>
+          <StatusBadge status={state.health.status} />
+        </dd>
+      </div>
+      <div className="flex items-center gap-2">
+        <dt>Database</dt>
+        <dd>
+          <StatusBadge status={state.health.db} />
+        </dd>
+      </div>
     </dl>
   );
 }
 
 /** The status is always visible text, so the state never depends on colour alone. */
 function StatusBadge({ status }: { status: HealthResponse["status"] | HealthResponse["db"] }) {
-  const colours =
-    status === "ok"
-      ? "bg-green-100 text-green-900 border-green-700"
-      : "bg-red-100 text-red-900 border-red-700";
+  const isOk = status === "ok";
+  const colours = isOk
+    ? "bg-emerald-50 text-emerald-800 ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-500/30"
+    : "bg-red-50 text-red-800 ring-red-300 dark:bg-red-500/15 dark:text-red-200 dark:ring-red-500/30";
   return (
-    <span className={`rounded border px-2 py-0.5 text-sm font-medium ${colours}`}>{status}</span>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${colours}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`size-1.5 rounded-full ${isOk ? "bg-emerald-500" : "bg-red-500"}`}
+      />
+      {status}
+    </span>
   );
 }

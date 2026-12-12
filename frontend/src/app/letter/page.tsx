@@ -11,6 +11,9 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { ChatPanel } from "@/components/chat/ChatPanel";
+import { ArrowLeftIcon, MailIcon } from "@/components/common/icons";
+import { IconTile } from "@/components/common/IconTile";
+import { LINK_STYLE, SURFACE_STYLE } from "@/components/common/styles";
 import { ActionChecklist } from "@/components/letter/ActionChecklist";
 import { AmountList } from "@/components/letter/AmountList";
 import { DeadlineList } from "@/components/letter/DeadlineList";
@@ -26,10 +29,14 @@ export default function LetterPage() {
   const letter = useCurrentLetter();
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-12">
-      <header className="flex flex-wrap items-baseline justify-between gap-4">
-        <h1 className="text-3xl font-semibold">Your letter</h1>
-        <Link href="/" className="text-blue-700 underline dark:text-blue-400">
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 pt-10 pb-12">
+      <header className="flex flex-wrap items-center justify-between gap-4 motion-safe:animate-fade-up">
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Your letter</h1>
+        <Link
+          href="/"
+          className={`inline-flex items-center gap-1.5 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${LINK_STYLE}`}
+        >
+          <ArrowLeftIcon className="size-4" />
           Analyse another letter
         </Link>
       </header>
@@ -40,9 +47,14 @@ export default function LetterPage() {
 
 function NoLetter() {
   return (
-    <section className="flex flex-col gap-2">
+    <section
+      className={`flex flex-col items-center gap-4 px-6 py-14 text-center motion-safe:animate-fade-up ${SURFACE_STYLE}`}
+    >
+      <IconTile tone="slate">
+        <MailIcon />
+      </IconTile>
       <h2 className="text-xl font-semibold">No letter to show</h2>
-      <p>
+      <p className="max-w-lg text-slate-600 dark:text-slate-400">
         Kirje keeps the analysis only in this browser tab&apos;s memory, so reloading the page or
         opening it in a new tab clears it. Upload the letter again to see its analysis.
       </p>
@@ -61,7 +73,8 @@ function LetterResults({ letter }: { letter: CurrentLetter }) {
     // One column on a phone. On a wide screen the letter stays in view in a second column,
     // so a highlighted quote can be read next to the item it belongs to.
     <div className="grid items-start gap-6 lg:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-6">
+      {/* stagger: the cards fade in one after another, top to bottom. */}
+      <div className="stagger flex min-w-0 flex-col gap-6">
         <SummaryCard response={response} outputLanguage={outputLanguage} />
         {analysis !== null && (
           <AnalysisSections

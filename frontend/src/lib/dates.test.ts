@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { daysUntil, describeDaysLeft, formatDate } from "./dates.ts";
+import { calendarPage, daysUntil, describeDaysLeft, formatDate } from "./dates.ts";
 
 test("formats a date without moving it to another day", () => {
   assert.equal(formatDate("2027-03-01"), "1 March 2027");
+});
+
+test("splits a date into a calendar page without moving it to another day", () => {
+  assert.deepEqual(calendarPage("2027-03-01"), { month: "Mar", day: 1 });
+  assert.deepEqual(calendarPage("2027-12-31"), { month: "Dec", day: 31 });
 });
 
 test("counts calendar days, whatever the time of day", () => {
