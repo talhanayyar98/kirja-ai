@@ -11,6 +11,8 @@ import { useEffect, useState } from "react";
 import { SpinnerIcon } from "@/components/common/icons";
 import { errorMessage, getHealth, type HealthResponse } from "@/lib/api-client";
 
+type Status = HealthResponse["status"] | HealthResponse["db"];
+
 type HealthState =
   | { kind: "checking" }
   | { kind: "answered"; health: HealthResponse }
@@ -64,24 +66,26 @@ function StatusDetails({ state }: { state: HealthState }) {
   }
   return (
     <dl className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <div className="flex items-center gap-2">
-        <dt>Overall</dt>
-        <dd>
-          <StatusBadge status={state.health.status} />
-        </dd>
-      </div>
-      <div className="flex items-center gap-2">
-        <dt>Database</dt>
-        <dd>
-          <StatusBadge status={state.health.db} />
-        </dd>
-      </div>
+      <StatusItem term="Overall" status={state.health.status} />
+      <StatusItem term="Database" status={state.health.db} />
     </dl>
   );
 }
 
+/** One part of the system and its status. A <div> may group them inside a <dl>. */
+function StatusItem({ term, status }: { term: string; status: Status }) {
+  return (
+    <div className="flex items-center gap-2">
+      <dt>{term}</dt>
+      <dd>
+        <StatusBadge status={status} />
+      </dd>
+    </div>
+  );
+}
+
 /** The status is always visible text, so the state never depends on colour alone. */
-function StatusBadge({ status }: { status: HealthResponse["status"] | HealthResponse["db"] }) {
+function StatusBadge({ status }: { status: Status }) {
   const isOk = status === "ok";
   const colours = isOk
     ? "bg-emerald-50 text-emerald-800 ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-500/30"
