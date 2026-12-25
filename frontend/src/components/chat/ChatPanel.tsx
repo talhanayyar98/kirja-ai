@@ -9,13 +9,14 @@
 import { useRef, useState, type FormEvent } from "react";
 
 import { AnswerView } from "@/components/chat/AnswerView";
+import { SuggestedQuestions } from "@/components/chat/SuggestedQuestions";
 import { TypingIndicator } from "@/components/chat/TypingIndicator";
 import { Button } from "@/components/common/Button";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { ChatIcon, SendIcon, SpinnerIcon } from "@/components/common/icons";
 import { LogoMark } from "@/components/common/Logo";
 import { Section } from "@/components/common/Section";
-import { FOCUS_STYLE, INPUT_STYLE } from "@/components/common/styles";
+import { INPUT_STYLE } from "@/components/common/styles";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import {
   askAboutLetter,
@@ -31,14 +32,6 @@ import { useCancelOnUnmount } from "@/lib/use-cancel-on-unmount";
 // do not carry. The backend itself uses only the last few messages.
 const MAX_QUESTION_CHARS = 2000;
 const MAX_HISTORY_MESSAGES = 50;
-
-// Offered before the first question, for someone who does not know where to start. They
-// only fill in the field: the user can still change the question before sending it.
-const SUGGESTED_QUESTIONS = [
-  "What do I need to do?",
-  "What happens if I miss the deadline?",
-  "Who can I contact about this letter?",
-];
 
 type Exchange = {
   question: string;
@@ -132,29 +125,7 @@ export function ChatPanel({ letter, onShowInLetter }: ChatPanelProps) {
         </ol>
       </div>
       {isAsking && <TypingIndicator />}
-      {exchanges.length === 0 && !isAsking && (
-        <div className="flex flex-col gap-2">
-          <p
-            id="chat-suggestions"
-            className="text-sm font-medium text-slate-600 dark:text-slate-400"
-          >
-            Try asking
-          </p>
-          <ul aria-labelledby="chat-suggestions" className="flex flex-wrap gap-2">
-            {SUGGESTED_QUESTIONS.map((suggestion) => (
-              <li key={suggestion}>
-                <button
-                  type="button"
-                  onClick={() => handleSuggestion(suggestion)}
-                  className={`rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm text-slate-700 shadow-xs transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/10 dark:hover:text-brand-200 ${FOCUS_STYLE}`}
-                >
-                  {suggestion}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {exchanges.length === 0 && !isAsking && <SuggestedQuestions onChoose={handleSuggestion} />}
       <form onSubmit={handleSubmit} className="flex flex-col gap-2" aria-busy={isAsking}>
         <label htmlFor="chat-question" className="text-sm font-medium">
           Your question
