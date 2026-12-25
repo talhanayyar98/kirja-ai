@@ -13,6 +13,8 @@ from enum import StrEnum
 
 from app.intake.errors import FileTooLargeError, UnreadableFileError, UnsupportedFileTypeError
 
+_BYTES_PER_MB = 1024 * 1024
+
 # HEIF files are ISO media files: bytes 4-8 are "ftyp" and bytes 8-12 name the format.
 _ISO_MEDIA_BOX_TYPE = b"ftyp"
 _HEIF_BRANDS = frozenset({b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1"})
@@ -70,4 +72,4 @@ def _is_heif(data: bytes) -> bool:
 
 def _megabytes(size_in_bytes: int) -> str:
     """Format a byte count as megabytes for messages, e.g. 10485760 -> '10'."""
-    return f"{size_in_bytes / (1024 * 1024):g}"
+    return f"{size_in_bytes / _BYTES_PER_MB:g}"
