@@ -19,11 +19,11 @@ The rules, and why:
 
 import logging
 import time
-import urllib.robotparser
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
+from urllib.robotparser import RobotFileParser
 
 import httpx
 
@@ -32,7 +32,6 @@ logger = logging.getLogger(__name__)
 # Guidance pages are tens to a few hundred kilobytes. Anything far larger is not a page
 # this project wants, and the cap bounds memory use.
 MAX_PAGE_BYTES = 5 * 1024 * 1024
-
 
 # The rules a site would write to keep every crawler out.
 DISALLOW_EVERYTHING = ["User-agent: *", "Disallow: /"]
@@ -69,7 +68,7 @@ class PoliteFetcher:
         self._min_delay_seconds = min_delay_seconds
         self._clock = clock
         self._sleep = sleep
-        self._robots: dict[str, urllib.robotparser.RobotFileParser] = {}
+        self._robots: dict[str, RobotFileParser] = {}
         self._last_request_at: dict[str, float] = {}
 
     def fetch(self, url: str) -> FetchedPage:
@@ -83,16 +82,16 @@ class PoliteFetcher:
         _check_page_response(url, response)
         return FetchedPage(url=url, html=response.text, fetched_at=datetime.now(UTC))
 
-    def _rules_for(self, site: str) -> urllib.robotparser.RobotFileParser:
+    def _rules_for(self, site: str) -> RobotFileParser:
         """The site's robots.txt rules, fetched on first use and then remembered."""
         if site not in self._robots:
             self._robots[site] = self._fetch_robots(site)
         return self._robots[site]
 
-    def _fetch_robots(self, site: str) -> urllib.robotparser.RobotFileParser:
+    def _fetch_robots(self, site: str) -> RobotFileParser:
         """Fetch and parse robots.txt, applying the status-code rules in the docstring."""
         robots_url = f"{site}/robots.txt"
-        parser = urllib.robotparser.RobotFileParser(robots_url)
+        parser = RobotFileParser(robots_url)
         response = self._get(site, robots_url, rules=None)
 
         if response.status_code == 200:
@@ -112,9 +111,7 @@ class PoliteFetcher:
         )
         return parser
 
-    def _get(
-        self, site: str, url: str, rules: urllib.robotparser.RobotFileParser | None
-    ) -> httpx.Response:
+    def _get(self, site: str, url: str, rules: RobotFileParser | None) -> httpx.Response:
         """One GET request, after waiting long enough since the last request to `site`."""
         self._wait_for_turn(site, rules)
         try:
@@ -127,7 +124,7 @@ class PoliteFetcher:
         _reject_cross_site_redirect(url, response)
         return response
 
-    def _wait_for_turn(self, site: str, rules: urllib.robotparser.RobotFileParser | None) -> None:
+    def _wait_for_turn(self, site: str, rules: RobotFileParser | None) -> None:
         """Sleep until the site's delay has passed since our previous request to it."""
         last = self._last_request_at.get(site)
         if last is None:
@@ -137,7 +134,7 @@ class PoliteFetcher:
         if remaining > 0:
             self._sleep(remaining)
 
-    def _delay_for(self, rules: urllib.robotparser.RobotFileParser | None) -> float:
+    def _delay_for(self, rules: RobotFileParser | None) -> float:
         """The configured minimum delay, or the site's Crawl-delay if that is longer."""
         crawl_delay = rules.crawl_delay(self._user_agent) if rules is not None else None
         if crawl_delay is None:
