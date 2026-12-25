@@ -30,17 +30,7 @@ export function AnswerView({
   onShowInLetter,
 }: AnswerViewProps) {
   if (answer.refused) {
-    return (
-      <div className={NOTICE_STYLE}>
-        <p className="flex items-center gap-1.5 font-semibold">
-          <QuestionIcon className="size-4.5" />
-          No answer found
-        </p>
-        <p lang={outputLanguage} dir="auto">
-          <RestoredText text={answer.answer} redactions={redactions} />
-        </p>
-      </div>
-    );
+    return <Refusal text={answer.answer} redactions={redactions} outputLanguage={outputLanguage} />;
   }
 
   // Odd positions are citation IDs, even positions the text between them.
@@ -58,6 +48,27 @@ export function AnswerView({
         })}
       </p>
       <SourceList citations={answer.citations} redactions={redactions} />
+    </div>
+  );
+}
+
+type RefusalProps = {
+  text: string;
+  redactions: Redaction[];
+  outputLanguage: OutputLanguage;
+};
+
+/** The backend's message that the sources do not answer the question. */
+function Refusal({ text, redactions, outputLanguage }: RefusalProps) {
+  return (
+    <div className={NOTICE_STYLE}>
+      <p className="flex items-center gap-1.5 font-semibold">
+        <QuestionIcon className="size-4.5" />
+        No answer found
+      </p>
+      <p lang={outputLanguage} dir="auto">
+        <RestoredText text={text} redactions={redactions} />
+      </p>
     </div>
   );
 }
