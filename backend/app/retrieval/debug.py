@@ -94,9 +94,13 @@ def _scored_cell(hit: ChunkHit) -> str:
 
 def _hybrid_cell(hit: HybridHit) -> str:
     """A fused result: the RRF score, the chunk's rank in each search, then the chunk."""
-    vector_rank = hit.vector_rank if hit.vector_rank is not None else "-"
-    keyword_rank = hit.keyword_rank if hit.keyword_rank is not None else "-"
-    return f"{hit.rrf_score:.4f} (v{vector_rank}/k{keyword_rank}) {_describe(hit.chunk)}"
+    ranks = f"v{_rank_label(hit.vector_rank)}/k{_rank_label(hit.keyword_rank)}"
+    return f"{hit.rrf_score:.4f} ({ranks}) {_describe(hit.chunk)}"
+
+
+def _rank_label(rank: int | None) -> str:
+    """The rank, or "-" if the search did not find the chunk."""
+    return "-" if rank is None else str(rank)
 
 
 def _terminal_width() -> int:
