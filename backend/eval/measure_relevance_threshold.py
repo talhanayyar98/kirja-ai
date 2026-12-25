@@ -26,6 +26,7 @@ from pathlib import Path
 
 import yaml
 
+from app.chat.sources import letter_lines
 from app.config import get_settings
 from app.db.session import connect
 from app.knowledge.embedder import SentenceTransformerEmbedder, TextEmbedder
@@ -63,7 +64,7 @@ def score_letter(
     embedder: TextEmbedder, letter_text: str, questions: Sequence[str]
 ) -> list[Scored]:
     """Each question's best similarity to any non-empty line of the letter."""
-    lines = [line.strip() for line in letter_text.splitlines() if line.strip()]
+    lines = letter_lines(letter_text)
     line_vectors = embedder.embed_passages(lines)
     scored = []
     for question in questions:
