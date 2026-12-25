@@ -6,9 +6,12 @@
 export const SURFACE_STYLE =
   "rounded-2xl border border-slate-200/80 bg-white/80 shadow-sm shadow-slate-900/[0.04] backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/60";
 
+/** The outline that marks keyboard focus on everything that can be pressed or typed in. */
+export const FOCUS_STYLE =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
+
 /** Text fields and drop-downs. The outline marks keyboard focus like the buttons' does. */
-export const INPUT_STYLE =
-  "rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 shadow-xs transition-colors hover:border-slate-400 focus-visible:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600";
+export const INPUT_STYLE = `rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 shadow-xs transition-colors hover:border-slate-400 focus-visible:border-brand-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600 ${FOCUS_STYLE}`;
 
 /** Links in the app's colour. Underlined, so they still look like links without the colour. */
 export const LINK_STYLE =

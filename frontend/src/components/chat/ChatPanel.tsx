@@ -14,7 +14,7 @@ import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { ChatIcon, SendIcon, SpinnerIcon } from "@/components/common/icons";
 import { LogoMark } from "@/components/common/Logo";
 import { Section } from "@/components/common/Section";
-import { INPUT_STYLE } from "@/components/common/styles";
+import { FOCUS_STYLE, INPUT_STYLE } from "@/components/common/styles";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import {
   askAboutLetter,
@@ -145,7 +145,7 @@ export function ChatPanel({ letter, onShowInLetter }: ChatPanelProps) {
                 <button
                   type="button"
                   onClick={() => handleSuggestion(suggestion)}
-                  className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm text-slate-700 shadow-xs transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/10 dark:hover:text-brand-200"
+                  className={`rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm text-slate-700 shadow-xs transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-brand-500/50 dark:hover:bg-brand-500/10 dark:hover:text-brand-200 ${FOCUS_STYLE}`}
                 >
                   {suggestion}
                 </button>

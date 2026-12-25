@@ -13,7 +13,7 @@ import { useState } from "react";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { ArrowLeftIcon, MailIcon } from "@/components/common/icons";
 import { IconTile } from "@/components/common/IconTile";
-import { LINK_STYLE, SURFACE_STYLE } from "@/components/common/styles";
+import { FOCUS_STYLE, LINK_STYLE, SURFACE_STYLE } from "@/components/common/styles";
 import { ActionChecklist } from "@/components/letter/ActionChecklist";
 import { AmountList } from "@/components/letter/AmountList";
 import { DeadlineList } from "@/components/letter/DeadlineList";
@@ -34,7 +34,7 @@ export default function LetterPage() {
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Your letter</h1>
         <Link
           href="/"
-          className={`inline-flex items-center gap-1.5 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 ${LINK_STYLE}`}
+          className={`inline-flex items-center gap-1.5 rounded ${FOCUS_STYLE} ${LINK_STYLE}`}
         >
           <ArrowLeftIcon className="size-4" />
           Analyse another letter

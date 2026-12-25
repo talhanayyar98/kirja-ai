@@ -7,7 +7,7 @@
 import { CitationChip } from "@/components/chat/CitationChip";
 import { ChevronRightIcon, QuestionIcon } from "@/components/common/icons";
 import { RestoredText } from "@/components/common/RestoredText";
-import { LINK_STYLE, NOTICE_STYLE } from "@/components/common/styles";
+import { FOCUS_STYLE, LINK_STYLE, NOTICE_STYLE } from "@/components/common/styles";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import type { ChatAnswer, Citation, OutputLanguage, Redaction } from "@/lib/api-client";
 import { formatDate } from "@/lib/dates";
@@ -75,7 +75,9 @@ function SourceList({ citations, redactions }: SourceListProps) {
   return (
     <details className="group text-sm">
       {/* The browser's own triangle is replaced by a chevron that turns when open. */}
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded font-medium text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-slate-400 dark:hover:text-slate-100 [&::-webkit-details-marker]:hidden">
+      <summary
+        className={`inline-flex cursor-pointer list-none items-center gap-1 rounded font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 [&::-webkit-details-marker]:hidden ${FOCUS_STYLE}`}
+      >
         <ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" />
         Sources ({citations.length})
       </summary>
