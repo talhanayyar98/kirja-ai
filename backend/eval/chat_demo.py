@@ -11,8 +11,6 @@ is a follow-up that only makes sense with the conversation before it, and the fi
 should be refused. Answers vary from run to run; nothing here is a test.
 """
 
-from pathlib import Path
-
 from app import pipeline
 from app.api.dependencies import get_knowledge_search
 from app.chat.answerer import answer_question
@@ -24,8 +22,9 @@ from app.logging_setup import configure_logging
 from app.privacy.redactor import Redactor
 from app.schemas.chat import ChatAnswer, ChatLetter, ChatMessage, ChatRequest, GuidanceCitation
 from app.schemas.letter import OutputLanguage
+from eval.gold import LETTERS_DIR
 
-LETTER_FILE = Path(__file__).parent / "fixtures" / "letters" / "vero_payment_reminder.png"
+LETTER_FILE = LETTERS_DIR / "vero_payment_reminder.png"
 
 # (question, output language, whether it continues the previous conversation)
 QUESTIONS: list[tuple[str, OutputLanguage, bool]] = [

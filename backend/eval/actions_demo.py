@@ -27,8 +27,7 @@ from app.logging_setup import configure_logging
 from app.privacy.redactor import Redactor
 from app.schemas.actions import DraftLetter, ReplyDraft, ReplyDraftRequest
 from app.schemas.letter import OutputLanguage
-
-LETTERS_DIR = Path(__file__).parent / "fixtures" / "letters"
+from eval.gold import LETTERS_DIR
 
 # (fixture letter, the user's language). Finnish once, to show a draft without translation.
 LETTERS: list[tuple[str, OutputLanguage]] = [
