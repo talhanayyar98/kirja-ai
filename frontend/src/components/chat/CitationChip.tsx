@@ -1,11 +1,11 @@
 /**
  * A citation marker that opens its source: an external URL or the highlighted letter text.
  */
+import { FOCUS_STYLE } from "@/components/common/styles";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
 import type { Citation } from "@/lib/api-client";
 
-const CHIP_STYLE =
-  "mx-0.5 inline-block rounded border border-blue-700 px-1.5 text-sm font-medium text-blue-700 hover:bg-blue-50 dark:border-blue-400 dark:text-blue-400 dark:hover:bg-blue-950";
+const CHIP_STYLE = `mx-0.5 inline-block rounded-md bg-brand-50 px-1.5 align-[0.1em] text-xs leading-5 font-semibold text-brand-700 ring-1 ring-brand-200 transition-colors ring-inset hover:bg-brand-100 hover:ring-brand-400 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/40 dark:hover:bg-brand-500/25 ${FOCUS_STYLE}`;
 
 type CitationChipProps = {
   citation: Citation;

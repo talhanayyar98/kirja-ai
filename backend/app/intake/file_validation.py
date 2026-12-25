@@ -13,9 +13,7 @@ from enum import StrEnum
 
 from app.intake.errors import FileTooLargeError, UnreadableFileError, UnsupportedFileTypeError
 
-_PDF_SIGNATURE = b"%PDF-"
-_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-_JPEG_SIGNATURE = b"\xff\xd8\xff"
+_BYTES_PER_MB = 1024 * 1024
 
 # HEIF files are ISO media files: bytes 4-8 are "ftyp" and bytes 8-12 name the format.
 _ISO_MEDIA_BOX_TYPE = b"ftyp"
@@ -28,6 +26,14 @@ class FileKind(StrEnum):
     PDF = "pdf"
     PNG = "png"
     JPEG = "jpeg"
+
+
+# The first bytes of every file of each kind.
+_SIGNATURES = {
+    FileKind.PDF: b"%PDF-",
+    FileKind.PNG: b"\x89PNG\r\n\x1a\n",
+    FileKind.JPEG: b"\xff\xd8\xff",
+}
 
 
 def validate_upload(data: bytes, max_bytes: int) -> FileKind:
@@ -49,12 +55,9 @@ def _check_size(data: bytes, max_bytes: int) -> None:
 
 def detect_file_kind(data: bytes) -> FileKind:
     """Return the type that the content's first bytes identify."""
-    if data.startswith(_PDF_SIGNATURE):
-        return FileKind.PDF
-    if data.startswith(_PNG_SIGNATURE):
-        return FileKind.PNG
-    if data.startswith(_JPEG_SIGNATURE):
-        return FileKind.JPEG
+    for kind, signature in _SIGNATURES.items():
+        if data.startswith(signature):
+            return kind
     if _is_heif(data):
         raise UnsupportedFileTypeError(
             "HEIC/HEIF photos are not supported. Export the photo as JPEG or PNG and upload that."
@@ -69,4 +72,4 @@ def _is_heif(data: bytes) -> bool:
 
 def _megabytes(size_in_bytes: int) -> str:
     """Format a byte count as megabytes for messages, e.g. 10485760 -> '10'."""
-    return f"{size_in_bytes / (1024 * 1024):g}"
+    return f"{size_in_bytes / _BYTES_PER_MB:g}"

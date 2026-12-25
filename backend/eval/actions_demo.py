@@ -27,8 +27,7 @@ from app.logging_setup import configure_logging
 from app.privacy.redactor import Redactor
 from app.schemas.actions import DraftLetter, ReplyDraft, ReplyDraftRequest
 from app.schemas.letter import OutputLanguage
-
-LETTERS_DIR = Path(__file__).parent / "fixtures" / "letters"
+from eval.gold import LETTERS_DIR
 
 # (fixture letter, the user's language). Finnish once, to show a draft without translation.
 LETTERS: list[tuple[str, OutputLanguage]] = [
@@ -42,14 +41,18 @@ LETTERS: list[tuple[str, OutputLanguage]] = [
 def print_draft(draft: ReplyDraft) -> None:
     """The draft as the user would see it, notice first."""
     print(f"[{draft.kind}] {draft.review_notice}")
-    print(f"\n  {draft.finnish.title}\n")
-    print("\n".join(f"  {line}" for line in draft.finnish.body.splitlines()))
+    print_text(draft.finnish.title, draft.finnish.body)
     if draft.translation is not None:
-        print(f"\n  -- translation: {draft.translation.title}\n")
-        print("\n".join(f"  {line}" for line in draft.translation.body.splitlines()))
+        print_text(f"-- translation: {draft.translation.title}", draft.translation.body)
     if draft.redactions:
         types = ", ".join(redaction.type for redaction in draft.redactions)
         print(f"\n  New placeholders created when the analysis was redacted again: {types}")
+
+
+def print_text(title: str, body: str) -> None:
+    """One language version of the draft, indented."""
+    print(f"\n  {title}\n")
+    print("\n".join(f"  {line}" for line in body.splitlines()))
 
 
 def main() -> None:

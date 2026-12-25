@@ -1,13 +1,84 @@
 /*
- * Global styles: Tailwind CSS plus the app's colour tokens.
+ * Global styles: Tailwind CSS, the app's colours and animations, and the page background.
  * System fonts (Tailwind's default font-sans stack) are used instead of next/font/google,
  * so building the app never needs to download fonts from a third party.
  */
 @import "tailwindcss";
 
+@theme {
+  /* "Kirje blue": the app's own colour, a blue close to the Finnish flag's, in Tailwind's
+     50-950 steps so it is used like any built-in colour (bg-brand-600, text-brand-700).
+     White text passes WCAG AA contrast on 600 and darker. */
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dce7fe;
+  --color-brand-200: #c0d4fd;
+  --color-brand-300: #94b6fb;
+  --color-brand-400: #6290f7;
+  --color-brand-500: #3d6cf1;
+  --color-brand-600: #2552e6;
+  --color-brand-700: #1d40cf;
+  --color-brand-800: #1e36a8;
+  --color-brand-900: #1f3384;
+  --color-brand-950: #172052;
+
+  /* Used only behind motion-safe: (or the reduced-motion query below), so people who ask
+     their system for less motion get none of them. */
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pop-in: pop-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-highlight: highlight 1.4s ease-out;
+  --animate-typing: typing 1.2s ease-in-out infinite;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* A ring that spreads out from the highlighted quote, to lead the eye to it. */
+  @keyframes highlight {
+    from {
+      box-shadow: 0 0 0 0 rgb(250 204 21 / 0.75);
+    }
+    to {
+      box-shadow: 0 0 0 12px rgb(250 204 21 / 0);
+    }
+  }
+  @keyframes typing {
+    0%,
+    80%,
+    100% {
+      opacity: 0.3;
+      transform: translateY(0);
+    }
+    40% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
+  }
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Native controls (select menus, checkboxes, scrollbars) follow the colour scheme too. */
+  color-scheme: light dark;
+  --background: #f6f8fc;
+  --foreground: #0f172a;
+  --backdrop-dot: rgb(15 23 42 / 0.07);
+  --backdrop-glow-a: rgb(98 144 247 / 0.32);
+  --backdrop-glow-b: rgb(103 232 249 / 0.3);
 }
 
 @theme inline {
@@ -17,12 +88,106 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #0a0f1d;
+    --foreground: #e2e8f0;
+    --backdrop-dot: rgb(226 232 240 / 0.06);
+    --backdrop-glow-a: rgb(37 82 230 / 0.28);
+    --backdrop-glow-b: rgb(8 145 178 / 0.18);
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+::selection {
+  background: var(--color-brand-200);
+  color: var(--color-brand-950);
+}
+
+/*
+ * The page background: a faint dot grid that fades out downwards, and two soft colour
+ * glows at the top. Plain CSS, no images, so it costs no request. It sits behind
+ * everything (z-index -1) and is hidden from assistive technology in the layout.
+ */
+.app-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.app-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--backdrop-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 35%, transparent 100%);
+}
+
+.app-backdrop-glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(72px);
+}
+
+.app-backdrop-glow-a {
+  top: -14rem;
+  left: -10rem;
+  width: 40rem;
+  height: 40rem;
+  background: var(--backdrop-glow-a);
+}
+
+.app-backdrop-glow-b {
+  top: -10rem;
+  right: -12rem;
+  width: 36rem;
+  height: 36rem;
+  background: var(--backdrop-glow-b);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Slow enough to notice only over time; only transforms, so the browser never repaints. */
+  .app-backdrop-glow-a {
+    animation: backdrop-drift 28s ease-in-out infinite alternate;
+  }
+  .app-backdrop-glow-b {
+    animation: backdrop-drift 34s ease-in-out infinite alternate-reverse;
+  }
+}
+
+@keyframes backdrop-drift {
+  to {
+    transform: translate(6rem, 4rem) scale(1.1);
+  }
+}
+
+/*
+ * Children of .stagger that animate in (motion-safe:animate-fade-up) start one after the
+ * other, so a page of cards appears top to bottom instead of all at once.
+ */
+.stagger > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.stagger > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.stagger > :nth-child(4) {
+  animation-delay: 180ms;
+}
+.stagger > :nth-child(5) {
+  animation-delay: 240ms;
+}
+.stagger > :nth-child(6) {
+  animation-delay: 300ms;
+}
+.stagger > :nth-child(7) {
+  animation-delay: 360ms;
+}
+.stagger > :nth-child(n + 8) {
+  animation-delay: 420ms;
 }

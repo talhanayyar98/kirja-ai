@@ -11,7 +11,14 @@ from app.chat.answerer import Search, answer_question
 from app.config import Settings
 from app.llm.provider import LlmProvider
 from app.privacy.redactor import Redactor
-from app.schemas.chat import ChatAnswer, ChatLetter, ChatRequest, GuidanceCitation, LetterCitation
+from app.schemas.chat import (
+    ChatAnswer,
+    ChatLetter,
+    ChatRequest,
+    Citation,
+    GuidanceCitation,
+    LetterCitation,
+)
 from eval.judge import JudgedClaim, Judgement, judge_answer
 from eval.measurement import Measurement, measure
 from eval.questions import EvalQuestions, Question
@@ -60,20 +67,22 @@ class AskedQuestion:
         return bool(self.request.logged(INVALID_CITATIONS_MESSAGE))
 
     @property
+    def citations(self) -> list[Citation]:
+        """The sources the answer cites; none if the request failed."""
+        return self.answer.citations if self.answer else []
+
+    @property
     def cites_expected_page(self) -> bool:
         """The answer cites a page that really answers the question."""
         return any(
             isinstance(citation, GuidanceCitation) and citation.url in self.question.sources
-            for citation in (self.answer.citations if self.answer else [])
+            for citation in self.citations
         )
 
     @property
     def cites_letter(self) -> bool:
         """The answer cites a line of the letter."""
-        return any(
-            isinstance(citation, LetterCitation)
-            for citation in (self.answer.citations if self.answer else [])
-        )
+        return any(isinstance(citation, LetterCitation) for citation in self.citations)
 
     @property
     def claims(self) -> list[JudgedClaim]:

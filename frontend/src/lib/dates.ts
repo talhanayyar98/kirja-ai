@@ -7,10 +7,17 @@
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+const MONTH_FORMAT = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
 
 /** "2027-03-15" -> "15 March 2027" */
 export function formatDate(isoDate: string): string {
   return DATE_FORMAT.format(new Date(isoDate));
+}
+
+/** "2027-03-15" -> { month: "Mar", day: 15 }: what a tear-off calendar page shows. */
+export function calendarPage(isoDate: string): { month: string; day: number } {
+  const date = new Date(isoDate);
+  return { month: MONTH_FORMAT.format(date), day: date.getUTCDate() };
 }
 
 /** Whole calendar days from `now` (the user's local date) to the deadline; negative if past. */

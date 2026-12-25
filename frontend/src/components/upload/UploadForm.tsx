@@ -8,36 +8,17 @@
  * can try again or pick another one.
  */
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/common/Button";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
+import { ArrowRightIcon, SpinnerIcon } from "@/components/common/icons";
+import { LanguageSelect } from "@/components/upload/LanguageSelect";
+import { ProcessingSteps } from "@/components/upload/ProcessingSteps";
 import { UploadDropzone } from "@/components/upload/UploadDropzone";
 import { analyzeLetter, errorMessage, type OutputLanguage } from "@/lib/api-client";
 import { setCurrentLetter } from "@/lib/letter-store";
 import { useCancelOnUnmount } from "@/lib/use-cancel-on-unmount";
-
-// Typed as a Record so that a language added to the backend's OutputLanguage breaks the
-// type check here until it has a name. Each name is written in its own language, with
-// the English name for everyone else.
-const LANGUAGE_NAMES: Record<OutputLanguage, string> = {
-  en: "English",
-  fi: "Suomi (Finnish)",
-  sv: "Svenska (Swedish)",
-  uk: "Українська (Ukrainian)",
-  ru: "Русский (Russian)",
-  et: "Eesti (Estonian)",
-  ar: "العربية (Arabic)",
-};
-
-// What app/pipeline.py does, in order. The backend answers in one response, so the page
-// cannot know which step is running; it lists them all instead of faking a progress bar.
-const PROCESSING_STEPS = [
-  "Reading the text: the PDF's own text, or OCR on the server",
-  "Replacing personal data with placeholders",
-  "Analysing the redacted text with AI",
-  "Checking every date, amount and quote against the letter",
-];
 
 type FormState =
   { kind: "idle" } | { kind: "analysing"; startedAt: number } | { kind: "failed"; message: string };
@@ -75,40 +56,32 @@ export function UploadForm() {
     setState({ kind: "idle" });
   }
 
-  function handleLanguageChange(value: string) {
-    if (isOutputLanguage(value)) {
-      setLanguage(value);
-    }
-  }
-
   const isAnalysing = state.kind === "analysing";
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6" aria-busy={isAnalysing}>
       <UploadDropzone file={file} onFileChange={handleFileChange} disabled={isAnalysing} />
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor="output-language" className="font-medium">
-          Explain the letter in
-        </label>
-        <select
-          id="output-language"
-          value={language}
-          onChange={(event) => handleLanguageChange(event.target.value)}
-          disabled={isAnalysing}
-          className="w-full max-w-xs rounded border border-neutral-400 bg-background px-3 py-2 dark:border-neutral-600"
-        >
-          {Object.entries(LANGUAGE_NAMES).map(([code, name]) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <LanguageSelect value={language} onChange={setLanguage} disabled={isAnalysing} />
 
-      <Button type="submit" disabled={isAnalysing}>
-        {isAnalysing ? "Analysing…" : "Analyse letter"}
-      </Button>
+        {/* The wrapper lines the button up with the select; the button itself keeps its width. */}
+        <div>
+          <Button type="submit" disabled={isAnalysing}>
+            {isAnalysing ? (
+              <>
+                <SpinnerIcon className="size-4.5" />
+                Analysing…
+              </>
+            ) : (
+              <>
+                Analyse letter
+                <ArrowRightIcon className="size-4.5" />
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
 
       {/* Always in the page, so screen readers announce it when the text appears; a live
           region inserted together with its text is often not announced. */}
@@ -119,40 +92,4 @@ export function UploadForm() {
       {state.kind === "failed" && <ErrorAlert message={state.message} />}
     </form>
   );
-}
-
-function ProcessingSteps({ startedAt }: { startedAt: number }) {
-  const elapsedSeconds = useElapsedSeconds(startedAt);
-  return (
-    <section
-      aria-labelledby="processing-heading"
-      className="rounded-lg border border-neutral-300 p-4 dark:border-neutral-700"
-    >
-      {/* Not a live region: the counter would interrupt a screen reader every second. */}
-      <h2 id="processing-heading" className="font-medium">
-        Analysing your letter
-      </h2>
-      <p className="text-sm text-neutral-700 dark:text-neutral-300">
-        {elapsedSeconds} s so far. The server works through these steps:
-      </p>
-      <ol className="mt-3 list-decimal space-y-1 pl-6">
-        {PROCESSING_STEPS.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function useElapsedSeconds(startedAt: number): number {
-  const [now, setNow] = useState(startedAt);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return Math.floor((now - startedAt) / 1000);
-}
-
-function isOutputLanguage(value: string): value is OutputLanguage {
-  return Object.hasOwn(LANGUAGE_NAMES, value);
 }

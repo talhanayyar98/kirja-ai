@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/common/Button";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
+import { DownloadIcon } from "@/components/common/icons";
 import {
   createCalendar,
   errorMessage,
@@ -27,38 +28,41 @@ type CalendarDownloadProps = {
 
 export function CalendarDownload({ analysis, redactions }: CalendarDownloadProps) {
   const [includeHidden, setIncludeHidden] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
 
   const restored = restoreCalendarTexts(analysis, redactions);
   // Without placeholders in the calendar's texts there is nothing to choose.
   const hasHiddenValues = JSON.stringify(restored) !== JSON.stringify(analysis);
 
   async function handleClick() {
-    setError(null);
+    setFailure(null);
     try {
       saveFile(await createCalendar(includeHidden ? restored : analysis), FILE_NAME);
     } catch (error: unknown) {
-      setError(errorMessage(error));
+      setFailure(errorMessage(error));
     }
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
       {hasHiddenValues && (
-        <label className="flex gap-3 text-sm">
+        <label className="flex cursor-pointer gap-3 text-sm text-slate-700 dark:text-slate-300">
           <input
             type="checkbox"
             checked={includeHidden}
             onChange={(event) => setIncludeHidden(event.target.checked)}
-            className="mt-0.5 size-4 shrink-0"
+            className="mt-0.5 size-4 shrink-0 cursor-pointer accent-brand-600"
           />
           <span>
             Include the values hidden from the AI. Your calendar may sync them to a cloud service.
           </span>
         </label>
       )}
-      <Button onClick={handleClick}>Add deadlines to calendar (.ics)</Button>
-      {error !== null && <ErrorAlert message={error} />}
+      <Button onClick={handleClick}>
+        <DownloadIcon className="size-4.5" />
+        Add deadlines to calendar (.ics)
+      </Button>
+      {failure !== null && <ErrorAlert message={failure} />}
     </div>
   );
 }

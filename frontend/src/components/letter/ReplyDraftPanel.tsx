@@ -9,9 +9,10 @@ import { useState } from "react";
 
 import { Button } from "@/components/common/Button";
 import { ErrorAlert } from "@/components/common/ErrorAlert";
+import { PenIcon, SpinnerIcon } from "@/components/common/icons";
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
-import { NOTICE_STYLE } from "@/components/common/styles";
+import { NOTICE_STYLE, PAPER_STYLE } from "@/components/common/styles";
 import {
   draftReply,
   errorMessage,
@@ -59,12 +60,13 @@ export function ReplyDraftPanel({
 
   const isWriting = state.kind === "writing";
   return (
-    <Section title="Reply or next steps">
-      <p>
+    <Section title="Reply or next steps" icon={<PenIcon />} tone="violet">
+      <p className="text-slate-700 dark:text-slate-300">
         Kirje can draft a reply to the sender, or a checklist if the letter needs no reply. The AI
         gets the analysis above, with the values marked as hidden left out.
       </p>
       <Button onClick={handleClick} disabled={isWriting}>
+        {isWriting ? <SpinnerIcon className="size-4.5" /> : <PenIcon className="size-4.5" />}
         {isWriting ? "Writing…" : "Write a draft"}
       </Button>
       <div role="status" className="flex flex-col gap-4">
@@ -109,7 +111,11 @@ type DraftTextProps = {
 
 function DraftText({ text, lang, redactions }: DraftTextProps) {
   return (
-    <article lang={lang} dir="auto" className="flex flex-col gap-2">
+    <article
+      lang={lang}
+      dir="auto"
+      className={`flex flex-col gap-2 motion-safe:animate-fade-up ${PAPER_STYLE}`}
+    >
       <h3 className="font-semibold">
         <RestoredText text={text.title} redactions={redactions} />
       </h3>
