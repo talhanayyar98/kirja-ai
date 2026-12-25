@@ -18,6 +18,7 @@ import { ActionChecklist } from "@/components/letter/ActionChecklist";
 import { AmountList } from "@/components/letter/AmountList";
 import { DeadlineList } from "@/components/letter/DeadlineList";
 import { LetterTextViewer, type LetterHighlight } from "@/components/letter/LetterTextViewer";
+import { ReferenceNumberList } from "@/components/letter/ReferenceNumberList";
 import { ReplyDraftPanel } from "@/components/letter/ReplyDraftPanel";
 import type { LetterSectionProps } from "@/components/letter/section-props";
 import type { ShowInLetter } from "@/components/letter/ShowInLetterButton";
@@ -105,6 +106,7 @@ function AnalysisSections({ letterText, ...props }: LetterSectionProps & { lette
       <DeadlineList {...props} />
       <ActionChecklist {...props} />
       <AmountList {...props} />
+      <ReferenceNumberList {...props} />
       <UncertaintyList uncertainties={analysis.uncertainties} redactions={redactions} />
       <ReplyDraftPanel
         redactedText={letterText}
