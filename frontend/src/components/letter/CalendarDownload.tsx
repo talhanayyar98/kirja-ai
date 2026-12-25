@@ -28,18 +28,18 @@ type CalendarDownloadProps = {
 
 export function CalendarDownload({ analysis, redactions }: CalendarDownloadProps) {
   const [includeHidden, setIncludeHidden] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
 
   const restored = restoreCalendarTexts(analysis, redactions);
   // Without placeholders in the calendar's texts there is nothing to choose.
   const hasHiddenValues = JSON.stringify(restored) !== JSON.stringify(analysis);
 
   async function handleClick() {
-    setError(null);
+    setFailure(null);
     try {
       saveFile(await createCalendar(includeHidden ? restored : analysis), FILE_NAME);
     } catch (error: unknown) {
-      setError(errorMessage(error));
+      setFailure(errorMessage(error));
     }
   }
 
@@ -62,7 +62,7 @@ export function CalendarDownload({ analysis, redactions }: CalendarDownloadProps
         <DownloadIcon className="size-4.5" />
         Add deadlines to calendar (.ics)
       </Button>
-      {error !== null && <ErrorAlert message={error} />}
+      {failure !== null && <ErrorAlert message={failure} />}
     </div>
   );
 }
