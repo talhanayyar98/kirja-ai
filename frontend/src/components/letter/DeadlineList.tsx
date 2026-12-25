@@ -33,15 +33,16 @@ export function DeadlineList({
       <ul className="flex flex-col gap-2">
         {sorted.map((deadline, index) => {
           const days = daysUntil(deadline.date, now);
+          const isUrgent = days <= URGENT_DAYS;
           return (
             <li key={index} className="-mx-2 flex gap-4 rounded-xl p-2">
-              <CalendarPage isoDate={deadline.date} isUrgent={days <= URGENT_DAYS} />
+              <CalendarPage isoDate={deadline.date} isUrgent={isUrgent} />
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <time dateTime={deadline.date} className="text-lg font-semibold">
                     {formatDate(deadline.date)}
                   </time>
-                  <DaysLeft days={days} isUrgent={days <= URGENT_DAYS} />
+                  <DaysLeft days={days} isUrgent={isUrgent} />
                 </p>
                 <p lang={outputLanguage} dir="auto">
                   <RestoredText text={deadline.description} redactions={redactions} />
