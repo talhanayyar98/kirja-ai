@@ -17,6 +17,10 @@ export const INPUT_STYLE = `rounded-xl border border-slate-300 bg-white px-3.5 p
 export const LINK_STYLE =
   "font-medium text-brand-700 underline decoration-brand-300 underline-offset-4 transition-colors hover:text-brand-900 hover:decoration-brand-600 dark:text-brand-300 dark:decoration-brand-700 dark:hover:text-brand-200 dark:hover:decoration-brand-400";
 
+/** A sheet of paper: the letter itself and the drafts, told apart from Kirje's own words. */
+export const PAPER_STYLE =
+  "rounded-xl bg-white px-5 py-4 shadow-inner ring-1 ring-slate-200 dark:bg-slate-950/60 dark:ring-slate-800";
+
 /** An amber box for what to keep in mind: a warning, a refusal, the reply draft's notice. */
 export const NOTICE_STYLE =
   "rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100";

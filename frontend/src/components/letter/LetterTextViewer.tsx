@@ -12,6 +12,7 @@ import { ArrowLeftIcon, MailIcon } from "@/components/common/icons";
 import { LinkButton } from "@/components/common/LinkButton";
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
+import { PAPER_STYLE } from "@/components/common/styles";
 import type { Redaction } from "@/lib/api-client";
 import { findInLetter, type LetterTarget } from "@/lib/letter-text";
 
@@ -50,7 +51,7 @@ export function LetterTextViewer({ text, redactions, highlight }: LetterTextView
           harder to read. */}
       <div
         lang="fi"
-        className="rounded-xl bg-white px-5 py-4 leading-7 whitespace-pre-wrap text-slate-800 shadow-inner ring-1 ring-slate-200 dark:bg-slate-950/60 dark:text-slate-200 dark:ring-slate-800"
+        className={`leading-7 whitespace-pre-wrap text-slate-800 dark:text-slate-200 ${PAPER_STYLE}`}
       >
         {range === null ? (
           <RestoredText text={text} redactions={redactions} />

@@ -12,7 +12,7 @@ import { ErrorAlert } from "@/components/common/ErrorAlert";
 import { PenIcon, SpinnerIcon } from "@/components/common/icons";
 import { RestoredText } from "@/components/common/RestoredText";
 import { Section } from "@/components/common/Section";
-import { NOTICE_STYLE } from "@/components/common/styles";
+import { NOTICE_STYLE, PAPER_STYLE } from "@/components/common/styles";
 import {
   draftReply,
   errorMessage,
@@ -114,7 +114,7 @@ function DraftText({ text, lang, redactions }: DraftTextProps) {
     <article
       lang={lang}
       dir="auto"
-      className="flex flex-col gap-2 rounded-xl bg-white px-5 py-4 shadow-inner ring-1 ring-slate-200 motion-safe:animate-fade-up dark:bg-slate-950/60 dark:ring-slate-800"
+      className={`flex flex-col gap-2 motion-safe:animate-fade-up ${PAPER_STYLE}`}
     >
       <h3 className="font-semibold">
         <RestoredText text={text.title} redactions={redactions} />
